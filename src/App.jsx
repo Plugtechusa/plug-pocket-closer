@@ -1,29 +1,21 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { BEGINNER_MODULES } from "./data/beginnerModules";
 import { ADVANCED_MODULES } from "./data/advancedModules";
+import { SessionProvider, useSession } from "./context/SessionContext";
+import AuthScreens from "./components/AuthScreens";
+import Onboarding from "./components/Onboarding";
+import Profile from "./components/Profile";
+import RanksScreen from "./components/RanksScreen";
+import Leaderboard from "./components/Leaderboard";
+import ObjectionCrusher from "./components/ObjectionCrusher";
+import ScriptBuilder from "./components/ScriptBuilder";
+import LiveSimulator from "./components/LiveSimulator";
+import Payment from "./components/Payment";
 import "./App.css";
 
 const ALL_MODULES = [...BEGINNER_MODULES, ...ADVANCED_MODULES];
-const PROGRESS_KEY = "plug-pocket-closer-progress";
-
-function loadProgress() {
-  try {
-    const raw = localStorage.getItem(PROGRESS_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveProgress(progress) {
-  try {
-    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
-  } catch {
-    // localStorage unavailable — progress just won't persist this session
-  }
-}
 
 function Landing({ onEnter }) {
   return (
@@ -87,8 +79,9 @@ function ModuleCard({ mod, progress, onSelect }) {
   );
 }
 
-function Dashboard({ progress, onSelectModule }) {
-  const [track, setTrack] = useState("beginner");
+function Dashboard({ onSelectModule }) {
+  const { progress, profile } = useSession();
+  const [track, setTrack] = useState(profile.level === "advanced" ? "advanced" : "beginner");
   const modules = track === "beginner" ? BEGINNER_MODULES : ADVANCED_MODULES;
 
   const totalPoints = ALL_MODULES.reduce((sum, m) => sum + (m.pointsAvailable || 0), 0);
@@ -251,20 +244,20 @@ function RoleplayPanel({ scenario }) {
         </ul>
       </div>
       <p className="roleplay-note">
-        Practice this scenario out loud or with a partner. Live AI roleplay is coming in a future
-        update.
+        For a scored self-practice version of this scenario, try the Live Simulator tool.
       </p>
     </div>
   );
 }
 
-function ModuleView({ mod, progress, onBack, onQuizComplete }) {
-  const [view, setView] = useState("lesson"); // lesson | quiz | results
+function ModuleView({ mod, onBack }) {
+  const { completeQuiz } = useSession();
+  const [view, setView] = useState("lesson"); // lesson | quiz | results | roleplay
   const [lastScore, setLastScore] = useState(null);
 
   function handleQuizFinish(scorePct) {
     setLastScore(scorePct);
-    onQuizComplete(mod.id, scorePct);
+    completeQuiz(mod.id, scorePct);
     setView("results");
   }
 
@@ -332,78 +325,91 @@ function ModuleView({ mod, progress, onBack, onQuizComplete }) {
   );
 }
 
-export default function App() {
-  const [screen, setScreen] = useState("landing"); // landing | dashboard | module
-  const [activeModuleId, setActiveModuleId] = useState(null);
-  const [progress, setProgress] = useState(loadProgress);
+const NAV_ITEMS = [
+  { id: "dashboard", label: "Modules" },
+  { id: "objections", label: "Objection Crusher" },
+  { id: "scriptbuilder", label: "Script Builder" },
+  { id: "simulator", label: "Live Simulator" },
+  { id: "ranks", label: "Ranks" },
+  { id: "leaderboard", label: "Leaderboard" },
+  { id: "payment", label: "Upgrade" },
+  { id: "profile", label: "Profile" },
+];
 
-  useEffect(() => {
-    saveProgress(progress);
-  }, [progress]);
+function AuthenticatedApp() {
+  const { profile } = useSession();
+  const [screen, setScreen] = useState("dashboard");
+  const [activeModuleId, setActiveModuleId] = useState(null);
 
   const activeModule = useMemo(
     () => ALL_MODULES.find((m) => m.id === activeModuleId) || null,
     [activeModuleId]
   );
 
-  function handleQuizComplete(moduleId, scorePct) {
-    setProgress((prev) => {
-      const existingBest = prev[moduleId]?.bestScore || 0;
-      const bestScore = Math.max(existingBest, scorePct);
-      const mod = ALL_MODULES.find((m) => m.id === moduleId);
-      const pointsEarned = Math.round((mod.pointsAvailable || 0) * (bestScore / 100));
-      return {
-        ...prev,
-        [moduleId]: {
-          completed: bestScore >= 70,
-          bestScore,
-          pointsEarned,
-        },
-      };
-    });
+  if (!profile.onboarded) {
+    return <Onboarding />;
   }
 
   return (
     <div className="app-shell">
       <header className="app-header">
-        <div className="app-logo" onClick={() => setScreen("landing")}>
+        <div className="app-logo" onClick={() => setScreen("dashboard")}>
           🔑 PLUG <span className="accent">Pocket Closer</span>
         </div>
-        {screen !== "landing" && (
-          <nav className="app-nav">
-            <button className="nav-link" onClick={() => setScreen("dashboard")}>
-              Modules
+        <nav className="app-nav">
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              className={`nav-link ${screen === item.id ? "active" : ""}`}
+              onClick={() => setScreen(item.id)}
+            >
+              {item.label}
             </button>
-          </nav>
-        )}
+          ))}
+        </nav>
       </header>
 
       <main className="app-main">
-        {screen === "landing" && <Landing onEnter={() => setScreen("dashboard")} />}
-
         {screen === "dashboard" && (
           <Dashboard
-            progress={progress}
             onSelectModule={(id) => {
               setActiveModuleId(id);
               setScreen("module");
             }}
           />
         )}
-
         {screen === "module" && activeModule && (
-          <ModuleView
-            mod={activeModule}
-            progress={progress}
-            onBack={() => setScreen("dashboard")}
-            onQuizComplete={handleQuizComplete}
-          />
+          <ModuleView mod={activeModule} onBack={() => setScreen("dashboard")} />
         )}
+        {screen === "objections" && <ObjectionCrusher />}
+        {screen === "scriptbuilder" && <ScriptBuilder />}
+        {screen === "simulator" && <LiveSimulator />}
+        {screen === "ranks" && <RanksScreen />}
+        {screen === "leaderboard" && <Leaderboard />}
+        {screen === "payment" && <Payment />}
+        {screen === "profile" && <Profile />}
       </main>
 
       <footer className="app-footer">
         <span>PLUG: Pocket Closer — PLUG Media Group</span>
       </footer>
     </div>
+  );
+}
+
+function Gate() {
+  const { isAuthenticated } = useSession();
+  const [wantsAuth, setWantsAuth] = useState(false);
+
+  if (isAuthenticated) return <AuthenticatedApp />;
+  if (wantsAuth) return <AuthScreens />;
+  return <Landing onEnter={() => setWantsAuth(true)} />;
+}
+
+export default function App() {
+  return (
+    <SessionProvider>
+      <Gate />
+    </SessionProvider>
   );
 }
