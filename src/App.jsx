@@ -1,0 +1,409 @@
+import React, { useEffect, useMemo, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { BEGINNER_MODULES } from "./data/beginnerModules";
+import { ADVANCED_MODULES } from "./data/advancedModules";
+import "./App.css";
+
+const ALL_MODULES = [...BEGINNER_MODULES, ...ADVANCED_MODULES];
+const PROGRESS_KEY = "plug-pocket-closer-progress";
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(PROGRESS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveProgress(progress) {
+  try {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+  } catch {
+    // localStorage unavailable — progress just won't persist this session
+  }
+}
+
+function Landing({ onEnter }) {
+  return (
+    <div className="landing">
+      <div className="landing-hero">
+        <div className="landing-badge">PLUG MEDIA GROUP</div>
+        <h1>
+          PLUG: <span className="accent">Pocket Closer</span>
+        </h1>
+        <p className="landing-sub">
+          AI-powered automotive sales training. 19 modules. Beginner to
+          Advanced. Learn the frameworks elite closers use — then practice
+          them.
+        </p>
+        <button className="btn btn-primary btn-lg" onClick={onEnter}>
+          Start Training
+        </button>
+        <div className="landing-stats">
+          <div>
+            <strong>{ALL_MODULES.length}</strong>
+            <span>Modules</span>
+          </div>
+          <div>
+            <strong>
+              {ALL_MODULES.reduce((sum, m) => sum + (m.pointsAvailable || 0), 0)}
+            </strong>
+            <span>Points Available</span>
+          </div>
+          <div>
+            <strong>2</strong>
+            <span>Tracks</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ModuleCard({ mod, progress, onSelect }) {
+  const state = progress[mod.id];
+  const completed = !!state?.completed;
+  const best = state?.bestScore;
+  return (
+    <button className={`module-card ${completed ? "is-complete" : ""}`} onClick={() => onSelect(mod.id)}>
+      <div className="module-card-icon">{mod.icon}</div>
+      <div className="module-card-body">
+        <div className="module-card-subtitle">{mod.subtitle}</div>
+        <div className="module-card-title">{mod.title}</div>
+        <div className="module-card-meta">
+          {mod.pointsAvailable > 0 && <span>{mod.pointsAvailable} pts</span>}
+          {mod.hasQuiz && <span>Quiz</span>}
+          {mod.hasRoleplay && <span>Roleplay</span>}
+        </div>
+      </div>
+      {completed && (
+        <div className="module-card-check" title={`Best score: ${best}%`}>
+          ✓
+        </div>
+      )}
+    </button>
+  );
+}
+
+function Dashboard({ progress, onSelectModule }) {
+  const [track, setTrack] = useState("beginner");
+  const modules = track === "beginner" ? BEGINNER_MODULES : ADVANCED_MODULES;
+
+  const totalPoints = ALL_MODULES.reduce((sum, m) => sum + (m.pointsAvailable || 0), 0);
+  const earnedPoints = Object.values(progress).reduce((sum, p) => sum + (p.pointsEarned || 0), 0);
+  const completedCount = Object.values(progress).filter((p) => p.completed).length;
+
+  return (
+    <div className="dashboard">
+      <div className="dashboard-header">
+        <div>
+          <h2>Your Training</h2>
+          <p className="muted">Pick up where you left off, or start a new module.</p>
+        </div>
+        <div className="dashboard-stats">
+          <div className="stat-pill">
+            <strong>{earnedPoints}</strong> / {totalPoints} pts
+          </div>
+          <div className="stat-pill">
+            <strong>{completedCount}</strong> / {ALL_MODULES.length} complete
+          </div>
+        </div>
+      </div>
+
+      <div className="tabs">
+        <button className={track === "beginner" ? "tab active" : "tab"} onClick={() => setTrack("beginner")}>
+          Beginner Track
+        </button>
+        <button className={track === "advanced" ? "tab active" : "tab"} onClick={() => setTrack("advanced")}>
+          Advanced Track
+        </button>
+      </div>
+
+      <div className="module-grid">
+        {modules.map((mod) => (
+          <ModuleCard key={mod.id} mod={mod} progress={progress} onSelect={onSelectModule} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Quiz({ mod, onFinish }) {
+  const [index, setIndex] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [answers, setAnswers] = useState([]);
+
+  const questions = mod.quiz || [];
+  const question = questions[index];
+  const isLast = index === questions.length - 1;
+
+  function submitAnswer() {
+    if (selected === null) return;
+    const isCorrect = selected === question.correct;
+    const nextAnswers = [...answers, { id: question.id, isCorrect }];
+    setAnswers(nextAnswers);
+  }
+
+  function next() {
+    if (isLast) {
+      const correctCount = answers.filter((a) => a.isCorrect).length;
+      const scorePct = Math.round((correctCount / questions.length) * 100);
+      onFinish(scorePct);
+      return;
+    }
+    setIndex(index + 1);
+    setSelected(null);
+  }
+
+  const answered = answers.length === index + 1;
+
+  return (
+    <div className="quiz">
+      <div className="quiz-progress">
+        Question {index + 1} of {questions.length}
+      </div>
+      <h3 className="quiz-question">{question.question}</h3>
+      <div className="quiz-options">
+        {question.options.map((opt, i) => {
+          const isSelected = selected === i;
+          const isCorrectOpt = i === question.correct;
+          let cls = "quiz-option";
+          if (answered) {
+            if (isCorrectOpt) cls += " correct";
+            else if (isSelected) cls += " incorrect";
+          } else if (isSelected) {
+            cls += " selected";
+          }
+          return (
+            <button
+              key={i}
+              className={cls}
+              disabled={answered}
+              onClick={() => setSelected(i)}
+            >
+              {opt}
+            </button>
+          );
+        })}
+      </div>
+
+      {!answered && (
+        <button className="btn btn-primary" disabled={selected === null} onClick={submitAnswer}>
+          Submit Answer
+        </button>
+      )}
+
+      {answered && (
+        <div className="quiz-feedback">
+          <p className={selected === question.correct ? "feedback-correct" : "feedback-incorrect"}>
+            {selected === question.correct ? "Correct!" : "Not quite."}
+          </p>
+          <p className="quiz-explanation">{question.explanation}</p>
+          <button className="btn btn-primary" onClick={next}>
+            {isLast ? "See Results" : "Next Question"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function QuizResults({ mod, scorePct, onBackToModule, onBackToDashboard }) {
+  const pointsEarned = Math.round((mod.pointsAvailable || 0) * (scorePct / 100));
+  const passed = scorePct >= 70;
+  return (
+    <div className="quiz-results">
+      <div className={`results-badge ${passed ? "pass" : "retry"}`}>{scorePct}%</div>
+      <h3>{passed ? "Module Complete!" : "Keep Practicing"}</h3>
+      <p className="muted">
+        You earned <strong>{pointsEarned}</strong> of {mod.pointsAvailable} points available.
+      </p>
+      {!passed && <p className="muted">Score 70% or higher to mark this module complete.</p>}
+      <div className="results-actions">
+        <button className="btn btn-secondary" onClick={onBackToModule}>
+          Review Lesson
+        </button>
+        <button className="btn btn-primary" onClick={onBackToDashboard}>
+          Back to Modules
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function RoleplayPanel({ scenario }) {
+  return (
+    <div className="roleplay-panel">
+      <h3>{scenario.title}</h3>
+      <p className="roleplay-setup">{scenario.setup}</p>
+      <div className="roleplay-section">
+        <h4>Prospect Personality</h4>
+        <p>{scenario.prospectPersonality}</p>
+      </div>
+      <div className="roleplay-section">
+        <h4>Success Criteria</h4>
+        <ul>
+          {scenario.successCriteria.map((c, i) => (
+            <li key={i}>{c}</li>
+          ))}
+        </ul>
+      </div>
+      <p className="roleplay-note">
+        Practice this scenario out loud or with a partner. Live AI roleplay is coming in a future
+        update.
+      </p>
+    </div>
+  );
+}
+
+function ModuleView({ mod, progress, onBack, onQuizComplete }) {
+  const [view, setView] = useState("lesson"); // lesson | quiz | results
+  const [lastScore, setLastScore] = useState(null);
+
+  function handleQuizFinish(scorePct) {
+    setLastScore(scorePct);
+    onQuizComplete(mod.id, scorePct);
+    setView("results");
+  }
+
+  return (
+    <div className="module-view">
+      <button className="back-link" onClick={onBack}>
+        ← Back to modules
+      </button>
+
+      <div className="module-view-header">
+        <div className="module-view-icon">{mod.icon}</div>
+        <div>
+          <div className="module-card-subtitle">{mod.subtitle}</div>
+          <h2>{mod.title}</h2>
+        </div>
+      </div>
+
+      {view === "lesson" && (
+        <>
+          <div className="lesson-content">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{mod.lesson}</ReactMarkdown>
+          </div>
+          <div className="module-actions">
+            {mod.hasQuiz && (
+              <button className="btn btn-primary" onClick={() => setView("quiz")}>
+                Take Quiz ({mod.pointsAvailable} pts)
+              </button>
+            )}
+            {mod.hasRoleplay && (
+              <button className="btn btn-secondary" onClick={() => setView("roleplay")}>
+                View Roleplay Scenario
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
+      {view === "roleplay" && (
+        <>
+          <RoleplayPanel scenario={mod.roleplayScenario} />
+          <div className="module-actions">
+            <button className="btn btn-secondary" onClick={() => setView("lesson")}>
+              Back to Lesson
+            </button>
+            {mod.hasQuiz && (
+              <button className="btn btn-primary" onClick={() => setView("quiz")}>
+                Take Quiz
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
+      {view === "quiz" && <Quiz mod={mod} onFinish={handleQuizFinish} />}
+
+      {view === "results" && (
+        <QuizResults
+          mod={mod}
+          scorePct={lastScore}
+          onBackToModule={() => setView("lesson")}
+          onBackToDashboard={onBack}
+        />
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  const [screen, setScreen] = useState("landing"); // landing | dashboard | module
+  const [activeModuleId, setActiveModuleId] = useState(null);
+  const [progress, setProgress] = useState(loadProgress);
+
+  useEffect(() => {
+    saveProgress(progress);
+  }, [progress]);
+
+  const activeModule = useMemo(
+    () => ALL_MODULES.find((m) => m.id === activeModuleId) || null,
+    [activeModuleId]
+  );
+
+  function handleQuizComplete(moduleId, scorePct) {
+    setProgress((prev) => {
+      const existingBest = prev[moduleId]?.bestScore || 0;
+      const bestScore = Math.max(existingBest, scorePct);
+      const mod = ALL_MODULES.find((m) => m.id === moduleId);
+      const pointsEarned = Math.round((mod.pointsAvailable || 0) * (bestScore / 100));
+      return {
+        ...prev,
+        [moduleId]: {
+          completed: bestScore >= 70,
+          bestScore,
+          pointsEarned,
+        },
+      };
+    });
+  }
+
+  return (
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="app-logo" onClick={() => setScreen("landing")}>
+          🔑 PLUG <span className="accent">Pocket Closer</span>
+        </div>
+        {screen !== "landing" && (
+          <nav className="app-nav">
+            <button className="nav-link" onClick={() => setScreen("dashboard")}>
+              Modules
+            </button>
+          </nav>
+        )}
+      </header>
+
+      <main className="app-main">
+        {screen === "landing" && <Landing onEnter={() => setScreen("dashboard")} />}
+
+        {screen === "dashboard" && (
+          <Dashboard
+            progress={progress}
+            onSelectModule={(id) => {
+              setActiveModuleId(id);
+              setScreen("module");
+            }}
+          />
+        )}
+
+        {screen === "module" && activeModule && (
+          <ModuleView
+            mod={activeModule}
+            progress={progress}
+            onBack={() => setScreen("dashboard")}
+            onQuizComplete={handleQuizComplete}
+          />
+        )}
+      </main>
+
+      <footer className="app-footer">
+        <span>PLUG: Pocket Closer — PLUG Media Group</span>
+      </footer>
+    </div>
+  );
+}
