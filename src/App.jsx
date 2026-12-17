@@ -13,11 +13,12 @@ import ObjectionCrusher from "./components/ObjectionCrusher";
 import ScriptBuilder from "./components/ScriptBuilder";
 import LiveSimulator from "./components/LiveSimulator";
 import Payment from "./components/Payment";
+import PerformanceWorkspace from "./components/PerformanceWorkspace";
 import "./App.css";
 
 const ALL_MODULES = [...BEGINNER_MODULES, ...ADVANCED_MODULES];
 
-function Landing({ onEnter }) {
+function Landing({ onEnter, onPerformance }) {
   return (
     <div className="landing">
       <div className="landing-hero">
@@ -33,6 +34,7 @@ function Landing({ onEnter }) {
         <button className="btn btn-primary btn-lg" onClick={onEnter}>
           Start Training
         </button>
+        <button className="btn btn-secondary btn-lg" style={{marginTop:12,marginLeft:8}} onClick={onPerformance}>Dealership Performance</button>
         <div className="landing-stats">
           <div>
             <strong>{ALL_MODULES.length}</strong>
@@ -327,6 +329,7 @@ function ModuleView({ mod, onBack }) {
 
 const NAV_ITEMS = [
   { id: "dashboard", label: "Modules" },
+  { id: "performance", label: "Performance" },
   { id: "objections", label: "Objection Crusher" },
   { id: "scriptbuilder", label: "Script Builder" },
   { id: "simulator", label: "Live Simulator" },
@@ -381,6 +384,7 @@ function AuthenticatedApp() {
         {screen === "module" && activeModule && (
           <ModuleView mod={activeModule} onBack={() => setScreen("dashboard")} />
         )}
+        {screen === "performance" && <PerformanceWorkspace />}
         {screen === "objections" && <ObjectionCrusher />}
         {screen === "scriptbuilder" && <ScriptBuilder />}
         {screen === "simulator" && <LiveSimulator />}
@@ -400,10 +404,12 @@ function AuthenticatedApp() {
 function Gate() {
   const { isAuthenticated } = useSession();
   const [wantsAuth, setWantsAuth] = useState(false);
+  const [wantsPerformance, setWantsPerformance] = useState(false);
+  if (wantsPerformance) return <div className="app-shell"><header className="app-header"><div className="app-logo">🔑 PLUG <span className="accent">Pocket Closer</span></div><button className="btn btn-secondary" onClick={()=>setWantsPerformance(false)}>Back to Academy</button></header><main className="app-main"><PerformanceWorkspace initialMode="verified" /></main></div>;
 
   if (isAuthenticated) return <AuthenticatedApp />;
   if (wantsAuth) return <AuthScreens />;
-  return <Landing onEnter={() => setWantsAuth(true)} />;
+  return <Landing onEnter={() => setWantsAuth(true)} onPerformance={() => setWantsPerformance(true)} />;
 }
 
 export default function App() {

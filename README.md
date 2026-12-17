@@ -8,9 +8,9 @@
 
 Functionally complete as a local, single-browser prototype: the full
 19-module curriculum, gamification, tools, and a payment screen all work
-end-to-end with data stored in `localStorage`. Nothing here talks to a
-real backend yet — see "What Still Needs Real Infrastructure" for the
-pieces that need credentials/accounts this environment doesn't have.
+end-to-end with data stored in `localStorage`. The Academy remains local-only. The separate Performance development
+workspace now includes a staged server implementation and browser demo;
+production services are not connected. See [Performance workspace setup](docs/PERFORMANCE_WORKSPACE.md).
 
 ## Quick Start
 
@@ -113,3 +113,9 @@ screen intentionally doesn't display invented numbers.
 ## Review branch: dealership products
 
 This branch previews separate Academy enrollment and Performance dealership licensing, with a non-binding quote estimate. Owner-approved Academy and Performance prices are recorded; they are not connected to Stripe yet. No checkout or paid-access enforcement is enabled. See [model and staging verification](docs/DEALERSHIP_PLANS.md). Run `node --test tests/*.test.mjs`.
+
+## Performance workspace
+
+Select **Dealership Performance → Explore Demo Workspace** to explore all six
+areas as a GM, manager or salesperson. See [Performance workspace](docs/PERFORMANCE_WORKSPACE.md)
+for roles, training calculations, AI controls, staging setup and tests.
