@@ -14,6 +14,7 @@ import ScriptBuilder from "./components/ScriptBuilder";
 import LiveSimulator from "./components/LiveSimulator";
 import Payment from "./components/Payment";
 import PerformanceWorkspace from "./components/PerformanceWorkspace";
+import {signOutPerformance} from "./performance/api";
 import "./App.css";
 
 const ALL_MODULES = [...BEGINNER_MODULES, ...ADVANCED_MODULES];
@@ -404,11 +405,11 @@ function AuthenticatedApp() {
 function Gate() {
   const { isAuthenticated } = useSession();
   const [wantsAuth, setWantsAuth] = useState(false);
-  const [wantsPerformance, setWantsPerformance] = useState(false);
-  if (wantsPerformance) return <div className="app-shell"><header className="app-header"><div className="app-logo">🔑 PLUG <span className="accent">Pocket Closer</span></div><button className="btn btn-secondary" onClick={()=>setWantsPerformance(false)}>Back to Academy</button></header><main className="app-main"><PerformanceWorkspace initialMode="verified" /></main></div>;
+  const [wantsPerformance, setWantsPerformance] = useState(()=>new URLSearchParams(window.location.search).has("verified")||new URLSearchParams(window.location.search).has("checkout"));
+  if (wantsPerformance) return <div className="app-shell"><header className="app-header"><div className="app-logo">🔑 PLUG <span className="accent">Pocket Closer</span></div><button className="btn btn-secondary" onClick={()=>{void signOutPerformance();setWantsPerformance(false);}}>Back to Academy</button></header><main className="app-main"><PerformanceWorkspace initialMode="verified" /></main></div>;
 
   if (isAuthenticated) return <AuthenticatedApp />;
-  if (wantsAuth) return <AuthScreens />;
+  if (wantsAuth) return <AuthScreens onVerified={()=>setWantsPerformance(true)} />;
   return <Landing onEnter={() => setWantsAuth(true)} onPerformance={() => setWantsPerformance(true)} />;
 }
 

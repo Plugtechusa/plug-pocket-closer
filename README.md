@@ -119,3 +119,7 @@ This branch previews separate Academy enrollment and Performance dealership lice
 Select **Dealership Performance → Explore Demo Workspace** to explore all six
 areas as a GM, manager or salesperson. See [Performance workspace](docs/PERFORMANCE_WORKSPACE.md)
 for roles, training calculations, AI controls, staging setup and tests.
+
+## Commercial pilot branch
+
+See [commercial pilot setup and acceptance gates](docs/COMMERCIAL_PILOT.md) for verified Academy accounts, server-scored assessments, signed Stripe test-payment fulfillment, AI entitlement gates and Cloudflare Pages/Node API wiring. Production remains gated and test-mode billing cannot charge a real card.

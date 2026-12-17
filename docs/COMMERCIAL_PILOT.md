@@ -1,0 +1,144 @@
+# Commercial pilot: Academy, Performance, verified accounts and Stripe test checkout
+
+This is an integration candidate for private staging, not a live commercial launch.
+All approved prices are unchanged. The main app's fictional demo remains available;
+the commercial branch retires insecure local password storage. No production
+credentials, public provider project, paid transaction, or live model call was used
+in local tests.
+
+## What works in local verification
+
+- A separate Supabase-backed identity for both products (email/password, email
+  verification and password recovery, session kept in browser memory, optional TOTP
+  MFA, server-side verification of identity and assurance). Academy and Performance
+  use the same verified account. A real project and SMTP/redirect configuration
+  are essential to test confirmation/recovery/MFA. This code includes optional
+  manager MFA enforcement: turn it on for the staging pilot after verifying TOTP.
+- Server-initiated Stripe hosted checkout in **test mode only**, approved product
+  price verification, customer/order mapping, request idempotency, signed webhook,
+  current Stripe resource reconciliation, separate one-time Academy enrollment
+  credit and recurring Performance entitlement. Paid invoice period reconciliation
+  and cancellation revoke Performance access; duplicate events are ignored. Academy
+  refunds/disputes freeze affected credits pending operator review. Browser redirects
+  never grant access. The server rejects live keys and live events.
+- Academy enrollment invitation tied to a verified email, 90-day training clock
+  on redemption, sequential module access, private 72-question starter assessment
+  bank (four questions per module, shuffled options, server score and attempt limit),
+  manager graduation review, separate Performance seat assignment after graduation.
+  This is a pilot competency record, not independent/OEM accreditation. The original
+  demo's publicly available answer keys cannot be used for paid score credit.
+- Academy-only trainees can use universal AI roleplay under their own licensed
+  enrollment; Performance trainees also have tailored dealership context and
+  assigned practices. Shared AI limits keep both products within an account cap.
+  No provider call occurs in tests; model availability and price must be verified
+  against the owner's API project.
+- Development test only: initial GM/GSM pilot location is provisioned by a
+  trusted operator after verifying identity and dealership authorization, not by
+  public self-registration. No fee is charged for provisioning.
+
+## Deployment order for Cloudflare Pages plus Node API
+
+1. Connect or sign into the existing owner Supabase/Stripe accounts. Create a
+   **dedicated** Pocket Closer staging project in Supabase (not an unrelated business
+   project); confirm any paid resource costs before provisioning. In Stripe use a
+   dedicated test sandbox. Do not enable live charges or create unrelated products.
+2. Apply, in order, `server/dealership_entitlements.sql`,
+   `server/performance/schema.sql`, and `server/commercial/schema.sql` to the
+   staging database. Review grants, RLS and PostgREST exposed schemas. Revoke any
+   explicit grants to browser roles (anon/authenticated/public); these schemas
+   are server-only. Create least-privilege backend runtime role: service use
+   of the three private schemas; required read/write/row-lock privileges on
+   entitlements, members, location, workspace and commercial tables; execute
+   only the required dealership seat/credit/coach-access functions. Review
+   separate migration/operator and runtime credentials; never use production
+   superuser credentials in the app. Store connection URL as a backend secret.
+3. Enable verified email sign-in and confirm email in staging Auth; configure
+   custom SMTP and exact allowed redirects for the staging Cloudflare Pages URL,
+   including `/?verified=1` and `/?verified=recovery`. Set appropriate password
+   policies, abuse protection, rate limits, session expirations, and MFA. Run
+   sign-up, verification, reset, revocation and TOTP enrollment/login tests.
+4. Host Node 22+ API independently; Cloudflare Pages remains the static React
+   frontend. The repo-root container build uses `server/performance/Dockerfile`
+   (build context = root). For an existing Node service, run
+   `cd server/performance && npm ci && npm run catalog && npm start`. The
+   /health endpoint is a process liveness check, not a database readiness
+   check. Configure a dedicated HTTPS API host, connection/TLS limits,
+   minimal logging and alerts. Do not start this service with public
+   credentials or use real customer data in the pilot.
+5. In the backend secret store configure the fields in
+   `server/performance/.env.example`. Set ALLOWED_ORIGIN to the exact
+   staging Pages URL. Leave TEST_BILLING_ENABLED and PERFORMANCE_AI_ENABLED
+   false initially. Cloudflare Pages build settings: repo root, npm run build,
+   output build/. Only the public values in the root .env.example should be
+   used in the frontend build. The Stripe and OpenAI secrets and DB URL must
+   never be REACT_APP_ values. Build staging from this branch; do not publish
+   production from it without approval.
+6. A verified GM/GSM account ID is required; sign up through the staging app
+   and verify the email, then have the authorized staging operator run:
+   `node --env-file=server/performance/.env server/commercial/provision-cli.mjs VERIFIED_ADMIN_UUID "Admin Name" "Pilot Dealer"`
+   at the repo root using the migration/operator DB credentials. Use a fictional
+   dealership for initial testing. Operator provisioning creates a billing
+   customer location; a separate payment is required for training/license.
+7. In Stripe test mode create USD per-unit Prices matching the approved plan:
+   Academy $299 standard, $199 active Performance member; recurring monthly
+   $299/10, $399/20, $599/40, $899/75. Configure server environment mappings,
+   restricted test API key where possible, and signed webhook endpoint
+   `https://STAGING_API/api/billing/webhook` for checkout.session.completed,
+   checkout.session.async_payment_succeeded, checkout.session.expired, invoice.paid,
+   invoice.payment_failed, customer.subscription.updated, customer.subscription.deleted,
+   charge.refunded and charge.dispute.created. Configure the Stripe test portal
+   for payment method updates and cancellation only; do not allow tier edits.
+   Set TEST_BILLING_ENABLED=true only after wiring. Test using provider-supplied
+   test cards and simulated renewal/cancellation/failure. No real card needed.
+8. Enable PERFORMANCE_AI_ENABLED only with a private OpenAI API project key,
+   verified currently available model/rates, and owner-approved spend budget.
+   Preview test conversation and grade using fictional details. Existing
+   30 starts/user/month and shared global budget controls remain enforced.
+   Provider project budget/rate limits are additional safeguards; local estimates
+   are not guaranteed invoice caps. No API key in GitHub or Cloudflare frontend.
+9. Set REQUIRE_MANAGER_MFA=true after the test GM has enrolled a TOTP authenticator;
+   validate lower-assurance manager/billing requests are rejected and ordinary
+   rep learning flow still works. Verify team access, role deactivation,
+   account recovery, browser/token refresh, and role-based isolation.
+10. Schedule server/performance/maintenance.sql and commercial/maintenance.sql.
+    Set approved score/message transcript retention, backups and recovery tests.
+    Add checkout event failure monitoring and regular Stripe reconciliation,
+    including refunds/disputes on subscriptions, partial refunds, taxes, failed
+    or delayed events, pending orders, reconciliation for expired/canceled
+    orders, manual upgrades/downgrades, renewal races and idempotency retention.
+    These are launch gates: canceled subscription orders currently require
+    operator reconciliation before starting a replacement. Billing is strictly
+    test mode; live Stripe activation, public self-service dealership provisioning,
+    legal/tax/refund policies, and real backup/load/security tests are NOT included.
+
+## Acceptance testing
+
+```sh
+npm ci
+(cd server/performance && npm ci && npm run catalog)
+node --test tests/*.test.mjs
+CI=true npm run build
+```
+
+Database tests use PGlite, actual migrations and a mock Stripe API, with authentic
+SDK-generated webhook signatures; AI replies are mocked. These are not evidence of
+successful real Stripe checkout, SMTP, Supabase sign-in, or OpenAI provider
+responses. Independently test all those in dedicated staging before launch.
+
+## Elite roadmap after private pilot
+
+- Explicit reporting lines, multiple dealership locations and groups, delegated
+  closer/BDC coaching with granular scope and manager MFA enforced.
+- Skill diagnostics and behavioral practice sequences by BDC/closer/manager;
+  human-reviewed quality benchmark and a defensible certification standard.
+- Hands-free voice roleplay with opt-in and controlled costs, scenario selection
+  and progressively more complex customer behavior.
+- Manager daily/weekly coaching workflow, scheduled reminders and notifications,
+  escalation, audit trails, learning trends and dealership ROI dashboards.
+- Verified OEM knowledge sources and dealership-specific inventory/process
+  integrations; fact freshness, compliance review and no unverified promises.
+- CRM/DMS integration with consent, secure minimal data sharing, and analytics
+  separating training scores from real sales outcomes. Keep coaching distinct
+  from automated employment decisions.
+- Accessibility, PWA/mobile offline demo, onboarding emails, data export/deletion,
+  provider incident handling, support and uptime monitoring.

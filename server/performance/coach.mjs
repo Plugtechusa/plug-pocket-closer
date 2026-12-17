@@ -80,5 +80,8 @@ export async function authenticate(header,{url,publicKey,fetcher=fetch}){
   if(!r.ok)throw new HttpError(503,'Authentication temporarily unavailable.');
   const user=await r.json();
   if(!uuid(user.id)||user.is_anonymous||typeof user.email!=="string"||!user.email_confirmed_at||user.email.toLowerCase()==='demo@plugpocketcloser.com')throw new HttpError(403,'A verified training account is required.');
-  return {id:user.id,email:user.email.toLowerCase()};
+  // Auth provider validated the bearer token above; only then inspect its AAL
+  // claim. Do not trust client-supplied user ID, email, or assurance level.
+  let aal="aal1";try{const payload=JSON.parse(Buffer.from(header.slice(7).split(".")[1],"base64url").toString("utf8"));if(payload.sub===user.id&&payload.aal==="aal2")aal="aal2";}catch{}
+  return {id:user.id,email:user.email.toLowerCase(),aal};
 }

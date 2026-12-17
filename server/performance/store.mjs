@@ -25,6 +25,15 @@ export async function loadWorkspace(c,locationId,userId){
   if((actor.role==="rep"&&row.role!=="salesperson")||(actor.role!=="rep"&&row.role!=="manager"))fail("Workspace role does not match verified membership.",403);
   return row.state;
 }
+export async function loadCoachWorkspace(c,locationId,userId){
+ if(!uuid(locationId)||!uuid(userId))fail("Invalid location.",400);
+ const access=await one(c,"SELECT * FROM dealership.coach_access($1,$2)",[locationId,userId]);
+ if(access?.performance)return {workspace:await loadWorkspace(c,locationId,userId),performance:true};
+ if(!access?.academy)fail("Salesperson practice requires an active Academy enrollment or licensed Performance seat.",403);
+ const row=await one(c,"SELECT state FROM performance.workspaces WHERE location_id=$1",[locationId]);
+ if(!row||actorFor(row.state,userId).role!=="rep")fail("Salesperson practice requires verified membership.",403);
+ return {workspace:row.state,performance:false};
+}
 export async function saveWorkspace(c,state){
   const json=JSON.stringify(state);if(Buffer.byteLength(json)>15000000)fail("Workspace retention limit reached.",409);
   await c.query("UPDATE performance.workspaces SET state=$1::jsonb,updated_at=now() WHERE location_id=$2",[json,state.locationId]);
