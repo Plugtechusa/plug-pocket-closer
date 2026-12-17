@@ -332,7 +332,7 @@ const NAV_ITEMS = [
   { id: "simulator", label: "Live Simulator" },
   { id: "ranks", label: "Ranks" },
   { id: "leaderboard", label: "Leaderboard" },
-  { id: "payment", label: "Upgrade" },
+  { id: "payment", label: "Plans" },
   { id: "profile", label: "Profile" },
 ];
 

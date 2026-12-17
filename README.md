@@ -108,3 +108,8 @@ this session doesn't have access to:
 Dollar amounts for these plans live in Stripe itself — this app has no way
 to read them without a Stripe secret key on a backend, so the pricing
 screen intentionally doesn't display invented numbers.
+
+
+## Review branch: dealership products
+
+This branch previews separate Academy enrollment and Performance dealership licensing, with a non-binding quote estimate. These draft prices are not Stripe prices. No checkout or paid-access enforcement is enabled. See [model and staging verification](docs/DEALERSHIP_PLANS.md). Run `node --test tests/dealershipPlans.test.mjs`.
