@@ -112,4 +112,4 @@ screen intentionally doesn't display invented numbers.
 
 ## Review branch: dealership products
 
-This branch previews separate Academy enrollment and Performance dealership licensing, with a non-binding quote estimate. These draft prices are not Stripe prices. No checkout or paid-access enforcement is enabled. See [model and staging verification](docs/DEALERSHIP_PLANS.md). Run `node --test tests/dealershipPlans.test.mjs`.
+This branch previews separate Academy enrollment and Performance dealership licensing, with a non-binding quote estimate. Owner-approved Academy and Performance prices are recorded; they are not connected to Stripe yet. No checkout or paid-access enforcement is enabled. See [model and staging verification](docs/DEALERSHIP_PLANS.md). Run `node --test tests/*.test.mjs`.

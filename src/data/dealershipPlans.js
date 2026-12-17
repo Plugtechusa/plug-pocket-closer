@@ -1,4 +1,4 @@
-// REVIEW pricing only. These are not Stripe prices or proof of entitlement.
+// Owner-approved dealership pricing. Live Stripe mapping and payment activation remain disabled.
 // All amounts are integer USD cents; no actual billing can be initiated here.
 export const ACADEMY = Object.freeze({
   id: "academy",

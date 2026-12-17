@@ -1,6 +1,6 @@
 # Academy + Performance review branch
 
-Prices are provisional, not active Stripe products. The current prototype has
+Owner approved these prices on December 17, 2026. They are not yet active Stripe products. The current prototype has
 mock login and local progress; this branch changes the Upgrade/Plans screen
 to an Academy/Performance quote estimator, separates the two products in a
 configurable catalog, and includes a proposed database schema for recurring
@@ -9,7 +9,7 @@ authorize checkout, change existing demo logic or upgrade production.
 
 ## Model
 
-Academy: $299 standard / $199 active Performance member (review prices),
+Academy: $299 standard / $199 active Performance member (approved prices),
 90 days, 30 text-practice sessions per month (proposed). One purchased
 enrollment may be assigned to one trainee. Graduation preserves credential
 history and stops training access; Performance access depends on the active
@@ -19,8 +19,8 @@ for overlapping products; grant 30 completed practice sessions per user/month
 plus enforce per-turn/request/budget limits. Confirm any extra usage or voice
 upgrade separately; no unlimited AI usage or automatic overage billing.
 
-Performance: recurring per rooftop, quoted capacity 10/$299, 20/$399,
-40/$599, 75/$899. Prices are proposed. Managers may oversee team training
+Performance: recurring per rooftop, approved capacity 10/$299, 20/$399,
+40/$599, 75/$899. Managers may oversee team training
 without taking a salesperson seat (manager AI practice would require a paid
 seat policy). New trainees purchase Academy separately. A replacement
 salesperson may reuse a freed license seat, not a graduated Academy enrollment.
@@ -76,7 +76,7 @@ Before enabling any checkout/auth:
   permission / function grants. Never trust localStorage for authorization.
 - Implement checkout for one-time Academy vs recurring Performance on server;
   verified Stripe webhook event IDs and payment references must be idempotent.
-  Use approved live price IDs only after owner finalizes prices. Enforce discount,
+  Configure and verify approved Stripe price IDs in test mode first; live activation requires separate approval. Enforce discount,
   capacity, term, assignment and revocation on server.
 - Test concurrent seat claims, cancellation, membership expiry, leaving employee,
   reassignment, Academy graduation, valid/invalid cross-dealership access,
@@ -87,3 +87,8 @@ Before enabling any checkout/auth:
   allowance, scoped to verified rooftop. Build manager analytics and certificates
   from server-owned results; current existing progress is local and not trusted.
 - No live API keys, subscriptions, repo main merge or deployment in this branch.
+
+
+## Approved catalog / checkout preparation
+
+The dealership price points are approved; usage assumptions are still subject to pilot validation. `server/checkout.mjs` is server-only, with separate one-time Academy and recurring Performance intents, manager/rooftop checks, a server-derived member discount, exact Price amount/currency/interval checks, and a disabled-by-default Stripe session payload builder. It makes no network calls. It is not yet wired to HTTP routes, verified authentication, trusted transactional orders, Stripe event verification or fulfillment. An actual billing integration must atomically reserve pending Performance orders, reconcile webhooks and enforce idempotency before allowing checkout. Use separate Stripe test/live keys and price maps; never use the prototype price IDs as approved live prices. Run `node --test tests/*.test.mjs` (11 local tests).

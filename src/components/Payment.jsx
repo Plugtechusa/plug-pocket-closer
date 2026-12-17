@@ -12,7 +12,7 @@ export default function Payment() {
     <div className="tool-screen">
       <h2>Academy &amp; Performance</h2>
       <div className="notice-banner" role="status">
-        Pre-launch plan preview. Prices and features are proposed; checkout and paid access are not enabled.
+        Pre-launch plan preview. Pricing is approved; checkout and paid access are not yet enabled.
       </div>
       <div className="roleplay-panel">
         <h3>Pocket Closer Academy</h3>
