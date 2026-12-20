@@ -142,3 +142,44 @@ responses. Independently test all those in dedicated staging before launch.
   from automated employment decisions.
 - Accessibility, PWA/mobile offline demo, onboarding emails, data export/deletion,
   provider incident handling, support and uptime monitoring.
+
+## Training tools pilot upgrade
+
+Script Builder accepts a fictional scenario and objective, channel and tone.
+With live AI disabled, it explicitly generates an offline template preview
+adapted to supported automotive goals; editing, regeneration, shortening and
+copying require no provider call. Demo drafts are local to the browser session.
+Verified users can save up to 20 private scripts (4,000 UTF-8 bytes each);
+manager transfer creates a normal dealership playbook draft, not an approved
+version. Managers must still select audience, verify sources and approve.
+Objection Crusher now has 18 scenarios, six per difficulty. Questions and
+options shuffle independently; each option has coaching feedback. Written
+responses have a non-graded example while live AI is disabled. When authorized
+and enabled, the server grades four evidence-based criteria (0–2 each).
+These practice reports do not modify Academy certification, manager
+assignments or Performance competency scores.
+
+The tools endpoint verifies active membership/entitlements, requires manager
+MFA when configured, never accepts a client score, and shares the existing
+AI budget lock and usage ledger. Script/written grading share 10 requests/day
+and 50/month per user, subject also to the existing 6/minute, 36/day and single
+in-flight limits across AI tools; each call reserves $0.06 against the staged
+global monthly budget (default $100). The configured model's existing estimated
+usage formula is not an invoice; verify actual current provider pricing before
+activation. At the reservation ceiling 50 tool requests would reserve up to $3
+per user/month, with completed requests reconciled to estimated token usage.
+The existing maintenance policy clears cached responses after 24 hours and
+usage records after 90 days. Never enter actual customer personal information.
+
+For existing databases, apply server/performance/training_tools_upgrade.sql
+once (expands the ai_requests action check only; no data deletion or new
+privileges). Keep PERFORMANCE_AI_ENABLED=false and TEST_BILLING_ENABLED=false
+until separately authorized. Run `node --test tests/*.test.mjs`, the normal
+production build, and `node tests/training-tools-browser.mjs` against a local
+static build with Chromium. In the private pilot, generate and edit a template
+in Academy and Performance; save a manager draft, transfer it to Playbook and
+confirm it is not approved; explore all difficulty levels and written practice.
+With a verified licensed test account, confirm private draft isolation and
+revocation after deactivation. Before enabling paid AI, verify actual model
+availability, provider token costs, budget enforcement, valid responses and
+failure handling with a separately approved small test budget.

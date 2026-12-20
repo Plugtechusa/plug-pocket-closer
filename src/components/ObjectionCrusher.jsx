@@ -1,88 +1,32 @@
-import React, { useState } from "react";
-import { OBJECTIONS } from "../data/objections";
+import React,{useEffect,useState} from "react";
+import {DIFFICULTIES,makeDrill} from "../data/objections";
+import {trainingToolRequest} from "../performance/api";
 
-export default function ObjectionCrusher() {
-  const [index, setIndex] = useState(0);
-  const [selected, setSelected] = useState(null);
-  const [score, setScore] = useState(0);
-  const [done, setDone] = useState(false);
-
-  const item = OBJECTIONS[index];
-  const answered = selected !== null;
-
-  function choose(i) {
-    if (answered) return;
-    setSelected(i);
-    if (i === item.correct) setScore((s) => s + 1);
-  }
-
-  function next() {
-    if (index + 1 >= OBJECTIONS.length) {
-      setDone(true);
-      return;
-    }
-    setIndex(index + 1);
-    setSelected(null);
-  }
-
-  function restart() {
-    setIndex(0);
-    setSelected(null);
-    setScore(0);
-    setDone(false);
-  }
-
-  if (done) {
-    return (
-      <div className="tool-screen">
-        <h2>Objection Crusher</h2>
-        <div className="quiz-results">
-          <div className="results-badge pass">
-            {score}/{OBJECTIONS.length}
-          </div>
-          <h3>Drill Complete</h3>
-          <button className="btn btn-primary" onClick={restart}>
-            Run It Again
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="tool-screen">
-      <h2>Objection Crusher</h2>
-      <p className="muted">Pick the best response using Acknowledge → Clarify → Reframe.</p>
-
-      <div className="quiz">
-        <div className="quiz-progress">
-          Objection {index + 1} of {OBJECTIONS.length} · Score: {score}
-        </div>
-        <h3 className="quiz-question">"{item.objection}"</h3>
-        <div className="quiz-options">
-          {item.options.map((opt, i) => {
-            let cls = "quiz-option";
-            if (answered) {
-              if (i === item.correct) cls += " correct";
-              else if (i === selected) cls += " incorrect";
-            }
-            return (
-              <button key={i} className={cls} disabled={answered} onClick={() => choose(i)}>
-                {opt}
-              </button>
-            );
-          })}
-        </div>
-
-        {answered && (
-          <div className="quiz-feedback">
-            <p className="quiz-explanation">{item.explanation}</p>
-            <button className="btn btn-primary" onClick={next}>
-              {index + 1 >= OBJECTIONS.length ? "See Results" : "Next Objection"}
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
+export default function ObjectionCrusher({token,locationId,isDemo=true}){
+ const [difficulty,setDifficulty]=useState("beginner"),[items,setItems]=useState(()=>makeDrill("beginner")),[mode,setMode]=useState("choices"),[index,setIndex]=useState(0),[selected,setSelected]=useState(null),[score,setScore]=useState(0),[done,setDone]=useState(false),[response,setResponse]=useState(""),[report,setReport]=useState(null),[enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ useEffect(()=>{let alive=true;if(!isDemo)trainingToolRequest(token,locationId,{action:"list"}).then(v=>alive&&setEnabled(v.enabled)).catch(e=>alive&&setError(e.message));return()=>{alive=false}},[token,locationId,isDemo]);
+ const item=items[index],answered=selected!==null||report!==null;
+ function clear(){setSelected(null);setResponse("");setReport(null);setError("");}
+ function restart(d=difficulty,m=mode){setDifficulty(d);setMode(m);setItems(makeDrill(d));setIndex(0);setScore(0);setDone(false);clear();}
+ function choose(i){if(answered)return;setSelected(i);setScore(s=>s+(i===item.correct?1:0));}
+ function next(){if(index+1>=items.length)setDone(true);else{setIndex(i=>i+1);clear();}}
+ async function grade(){if(busy||!response.trim())return;setBusy(true);setError("");try{if(isDemo||!enabled){setReport({preview:true,nextLine:item.options[item.correct],summary:item.reasons[item.correct]});}else{const r=await trainingToolRequest(token,locationId,{action:"objection",requestId:crypto.randomUUID(),objectionId:item.id,response:response.trim()});setReport(r);setScore(s=>s+r.score);}}catch(e){setError(e.message);}finally{setBusy(false);}}
+ return <div className="tool-screen training-tool">
+  <h2>Objection Crusher</h2><p className="muted">Choose the strongest next move for this specific customer, or write what you would actually say.</p>
+  <div className="training-fields">
+   <label className="script-builder-field">Difficulty<select disabled={busy} value={difficulty} onChange={e=>restart(e.target.value)}>{DIFFICULTIES.map(d=><option key={d} value={d}>{d[0].toUpperCase()+d.slice(1)}</option>)}</select></label>
+   <label className="script-builder-field">Practice mode<select value={mode} disabled={busy} onChange={e=>restart(difficulty,e.target.value)}><option value="choices">Best response</option><option value="written">Write my response</option></select></label>
+  </div>
+  {done?<div className="quiz-results"><div className="results-badge pass">{mode==="choices"?score+"/"+items.length:enabled&&!isDemo?Math.round(score/items.length)+"%":"Complete"}</div><h3>Drill Complete</h3><p className="muted">{mode==="choices"?"Every response has a tradeoff. Review the reasoning and try a different level.":"Written practice is developmental, not a certification score."}</p><button className="btn btn-primary" onClick={()=>restart()}>Run It Again</button></div>:
+  <div className="quiz">
+   <div className="quiz-progress">Objection {index+1} of {items.length}{mode==="choices"?" · Score: "+score:""}</div>
+   <p className="muted">{item.context}</p><h3 className="quiz-question">“{item.objection}”</h3>
+   {mode==="choices"?<div className="quiz-options">{item.choices.map(c=><button key={c.index} className={"quiz-option"+(answered?(c.index===item.correct?" correct":c.index===selected?" incorrect":""):"")} disabled={answered} onClick={()=>choose(c.index)}>{c.text}</button>)}</div>:
+    <div className="script-builder-field"><label htmlFor="objection-response">What would you say?</label><textarea id="objection-response" rows={5} maxLength={800} value={response} disabled={answered||busy} onChange={e=>setResponse(e.target.value)} placeholder="Type your exact response to the customer…"/><small className="muted">{enabled&&!isDemo?"Your response is scored against four coaching criteria.":"Live AI off · compare your response with the coaching example (no AI score)."}</small><button className="btn btn-primary" onClick={grade} disabled={!response.trim()||answered||busy}>{busy?"Reviewing…":enabled&&!isDemo?"Get AI Coaching":"See Coaching Example"}</button></div>}
+   {answered&&<div className="quiz-feedback">
+    {mode==="choices"?<><h4>{selected===item.correct?"Strongest response":"Here's the stronger approach"}</h4><ul className="training-feedback">{item.choices.map(c=><li key={c.index}><strong>{c.index===item.correct?"Best response":c.index===selected?"Your response":"Alternative"}:</strong> {c.text}<p>{c.feedback}</p></li>)}</ul></>:<><h4>{report.preview?"Coaching example (not graded)":"Coaching score: "+report.score+"%"}</h4><p>{report.summary}</p>{report.criteria?.map(c=><div className="training-draft" key={c.index}><strong>{c.criterion} · {c.score}/2</strong><p>{c.feedback}</p>{c.evidence&&<p className="muted">Evidence: “{c.evidence}”</p>}</div>)}<p><strong>Try saying:</strong> {report.nextLine}</p>{report.practiceFocus&&<p><strong>Practice:</strong> {report.practiceFocus}</p>}</>}
+    <button className="btn btn-primary" onClick={next}>{index+1>=items.length?"See Results":"Next Objection"}</button>
+   </div>}
+  </div>}{error&&<p className="training-error" role="alert">{error}</p>}
+ </div>;
 }

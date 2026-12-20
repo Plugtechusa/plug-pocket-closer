@@ -64,3 +64,4 @@ export const performanceRequest=(token,action,data={})=>secured("/api/performanc
 export const coachRequest=(token,locationId,data)=>secured("/api/performance/coach",token,{locationId,...data});
 export const billingRequest=(token,action,data={})=>secured("/api/billing",token,{action,...data});
 export const academyRequest=(token,action,data={})=>secured("/api/academy",token,{action,...data});
+export const trainingToolRequest=(token,locationId,data)=>secured("/api/performance/tools",token,{locationId,...data});

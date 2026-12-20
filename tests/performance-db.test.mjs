@@ -4,6 +4,7 @@ import {readFile} from "node:fs/promises";
 import {randomUUID} from "node:crypto";
 import {PGlite} from "../server/performance/node_modules/@electric-sql/pglite/dist/index.js";
 import {listLocations,provisionWorkspace,mutateWorkspace,redeemInvite,viewWorkspace} from "../server/performance/store.mjs";
+import {createTrainingToolService} from "../server/performance/training-tools.mjs";
 import {createAiService} from "../server/performance/ai-service.mjs";
 import {LIVE_BANK} from "../server/performance/bank.mjs";
 test("PostgreSQL workspace, invitations, license/seat checks, cross-rooftop privacy and recorded roleplay",async()=>{
@@ -61,7 +62,22 @@ test("PostgreSQL workspace, invitations, license/seat checks, cross-rooftop priv
   assert.equal(managerView.assessments.filter(a=>a.source==="roleplay").length,1);
   assert.ok(managerView.completions.some(t=>t.taskId===taskId));
   assert.ok(!JSON.stringify(managerView).includes("What do you need?"));
+  let toolCalls=0;
+  const tools=createTrainingToolService({pool,key:"mock-only",enabled:true,budgetMicro:1000000,modelCall:async()=>{toolCalls++;return {value:{title:"Follow up",script:"What matters most to you?",coachTip:"Listen."},cost:750,input:100,output:100};}});
+  const disabled=createTrainingToolService({pool,enabled:false,modelCall:async()=>{throw Error("Unexpected paid call");}});
+  const draft=(await disabled(repId,locationId,{action:"save",title:"Private draft",body:"Practice listening"})).drafts[0];
+  assert.equal((await disabled(adminId,locationId,{action:"list"})).drafts.length,0);
+  assert.ok(!JSON.stringify(await viewWorkspace(pool,adminId,locationId)).includes("Private draft"));
+  await assert.rejects(disabled(adminId,locationId,{action:"delete",id:draft.id}),/unavailable/);
+  await assert.rejects(disabled(repId,otherId,{action:"list"}),/requires/);
+  const scriptReq={action:"script",requestId:randomUUID(),description:"Follow up with a customer",goal:"auto",channel:"phone",tone:"conversational",refinement:"",short:false,previous:""};
+  await assert.rejects(disabled(repId,locationId,scriptReq),/not enabled/);
+  const script=await tools(repId,locationId,scriptReq);assert.equal(script.script,"What matters most to you?");
+  assert.deepEqual(await tools(repId,locationId,scriptReq),script);assert.equal(toolCalls,1);
+  await assert.rejects(tools(repId,locationId,{...scriptReq,description:"Different description"}),/already used/);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM performance.ai_requests WHERE action='script'")).rows[0].n,1);
   await mutateWorkspace(pool,adminId,locationId,{type:"member.deactivate",memberId:repId});
+  await assert.rejects(disabled(repId,locationId,{action:"list"}),/requires/);
   await assert.rejects(viewWorkspace(pool,repId,locationId),/active Performance/);
   assert.equal((await pool.query("SELECT count(*)::int AS count FROM dealership.performance_seats WHERE location_id=$1",[locationId])).rows[0].count,0);
  }finally{await db.close();}

@@ -11,6 +11,8 @@ import Board from "../performance/Board";
 import Playbook from "../performance/Playbook";
 import Settings from "../performance/Settings";
 import Practice from "../performance/Practice";
+import ScriptBuilder from "./ScriptBuilder";
+import ObjectionCrusher from "./ObjectionCrusher";
 import "../performance/performance.css";
 
 export default function PerformanceWorkspace({initialMode="demo"}){
@@ -19,9 +21,10 @@ export default function PerformanceWorkspace({initialMode="demo"}){
   const [commercial,setCommercial]=useState(false);
   const [tab,setTab]=useState("overview"),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
   const [preselect,setPreselect]=useState(null),[practice,setPractice]=useState(null),[selectedScript,setSelectedScript]=useState(null),[inviteCode,setInviteCode]=useState(""),[revision,setRevision]=useState(0);
+  const [scriptDraft,setScriptDraft]=useState(null);
   const lock=useRef(false),generation=useRef(0);
   const isDemo=mode==="demo";
-  function navigate(next){setError("");setNotice("");if(next!=="assignments")setPreselect(null);if(next!=="practice")setPractice(null);if(next!=="playbook")setSelectedScript(null);setTab(next);setRevision(v=>v+1);}
+  function navigate(next){setError("");setNotice("");if(next!=="assignments")setPreselect(null);if(next!=="practice")setPractice(null);if(next!=="playbook"){setSelectedScript(null);setScriptDraft(null);}setTab(next);setRevision(v=>v+1);}
   function switchDemo(id="demo-gm"){void signOutPerformance();setCommercial(false);generation.current++;setMode("demo");setToken(null);setLocations([]);setLocationId("");setActorId(id);setView(demoView(id));navigate("overview");}
   function switchVerified(){void signOutPerformance();setCommercial(false);generation.current++;setMode("verified");setView(null);setToken(null);setLocations([]);setLocationId("");navigate("overview");}
   async function refreshLocations(accessToken){const data=await performanceRequest(accessToken,"locations");setLocations(data.locations);return data.locations;}
@@ -53,7 +56,7 @@ export default function PerformanceWorkspace({initialMode="demo"}){
   async function acceptDemo(id){try{const out=demoAccept(actorId,id);setView(out.view);setNotice("Fictional member added. Change demo role to try their account.");}catch(e){setError(e.message);}}
   function chooseDrill(skill,userId){if(isManager(view.actor)){setPreselect({skill,userId});setTab("assignments");setRevision(v=>v+1);}else{setPractice({skill});setTab("practice");setRevision(v=>v+1);}}
   function openTask(task){setPractice({assignment:task,skill:task.skill});setTab("practice");setRevision(v=>v+1);}
-  function openScript(scriptId,taskId){setSelectedScript({scriptId,taskId});setTab("playbook");setRevision(v=>v+1);}
+  function openScript(scriptId,taskId){setScriptDraft(null);setSelectedScript({scriptId,taskId});setTab("playbook");setRevision(v=>v+1);}
   function launchEducation(drill){if(isManager(view.actor)){setPreselect({title:drill.title,description:drill.objective+"\n"+drill.steps.join("\n")+"\nSuccess: "+drill.checkpoint,skill:drill.skill,taskType:"Roleplay",moduleId:drill.moduleId,segment:drill.track});setTab("assignments");setRevision(v=>v+1);}else{setPractice({skill:drill.skill,education:drill});setTab("practice");setRevision(v=>v+1);}}
   function assignPost(post){const assignees=view.members.filter(m=>m.role==="rep"&&canManage(view.actor,m)&&(!post.teamId||m.teamIds.includes(post.teamId))).map(m=>m.id);setPreselect({title:post.title,description:post.body.slice(0,2000),assignees});setTab("assignments");setRevision(v=>v+1);}
   if(!isDemo&&!token)return <VerifiedSignIn onAuthenticated={authenticate} onDemo={()=>switchDemo()}/>;
@@ -62,7 +65,7 @@ export default function PerformanceWorkspace({initialMode="demo"}){
   if(!isDemo&&(commercial||!view))return <div className="perf-stack">{selector}<CommercialWorkspace token={token} teams={view?.teams||[]} teamLocationId={view?.locationId} onRefreshPerformance={async()=>{const list=await refreshLocations(token);if(list.length){await loadLocation(token,list[0].id);setCommercial(false);}}}/>{error&&<p role="alert" className="perf-error">{error}</p>}</div>;
   if(!view)return <div className="perf-stack">{selector}{error&&<p role="alert" className="perf-error">{error}</p>}<p>No assigned dealership yet. Ask your manager for an invitation tied to your verified email. <button className="link-btn" onClick={()=>switchDemo()}>Try the local demo instead</button></p></div>;
   const manager=isManager(view.actor),admin=isAdmin(view.actor);
-  const tabs=[["overview",manager?"Dashboard":"My Progress"],["team","Team"],["assignments",manager?"Assignments":"My Tasks"],...(!manager?[["practice","Practice"]]:[]),["board","Message Board"],["playbook","Playbook"],...(admin?[["settings","Settings"]]:[])];
+  const tabs=[["overview",manager?"Dashboard":"My Progress"],["team","Team"],["assignments",manager?"Assignments":"My Tasks"],...(!manager?[["practice","Practice"]]:[]),["board","Message Board"],["scripts","Script Builder"],["objections","Objection Crusher"],["playbook","Playbook"],...(admin?[["settings","Settings"]]:[])];
   const role=titleFor(view.actor);
   return <div className="performance-workspace">
     <div className="perf-header"><div><div className="perf-kicker">POCKET CLOSER PERFORMANCE</div><h1>{view.profile.name}</h1><p>{view.actor.name} · {role}</p></div>
@@ -79,7 +82,9 @@ export default function PerformanceWorkspace({initialMode="demo"}){
       {tab==="assignments"&&<Assignments view={view} run={run} busy={busy} preselect={preselect} onPractice={openTask} onScript={openScript}/>}
       {tab==="practice"&&!manager&&<Practice view={view} run={run} busy={busy} token={token} isDemo={isDemo} assignment={practice?.assignment} skillInitial={practice?.skill} education={practice?.education} onReload={reload}/>}
       {tab==="board"&&<Board view={view} run={run} busy={busy} onAssign={assignPost}/>}
-      {tab==="playbook"&&<Playbook view={view} run={run} busy={busy} selectedScript={selectedScript?.scriptId} taskId={selectedScript?.taskId} onEducation={launchEducation}/>}
+      {tab==="scripts"&&<ScriptBuilder token={token} locationId={view.locationId} isDemo={isDemo} demoKey={actorId} onUseInPlaybook={manager?draft=>{setScriptDraft(draft);setSelectedScript(null);navigate("playbook")}:undefined}/>}
+      {tab==="objections"&&<ObjectionCrusher token={token} locationId={view.locationId} isDemo={isDemo}/>}
+      {tab==="playbook"&&<Playbook initialDraft={scriptDraft} view={view} run={run} busy={busy} selectedScript={selectedScript?.scriptId} taskId={selectedScript?.taskId} onEducation={launchEducation}/>}
       {tab==="settings"&&admin&&<Settings view={view} run={run} busy={busy} onTeam={()=>navigate("team")}/>}
     </div>
   </div>;

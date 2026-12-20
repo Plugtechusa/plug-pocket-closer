@@ -929,3 +929,17 @@
 .plan-estimate .plan-total {border-top:1px solid var(--border);padding-top:12px;font-size:1.1rem;}
 #academy-enrollments {width:100%;padding:10px;color:var(--text);background:var(--bg-panel-2);border:1px solid var(--border);border-radius:8px;}
 @media(max-width:480px){.pricing-grid{grid-template-columns:1fr;}}
+
+/* Sales practice tools share the existing Pocket Closer palette. */
+.training-tool { display: grid; gap: 14px; }
+.training-tool .script-builder-grid { margin: 0; }
+.training-status { color: var(--text-muted); font-size: .83rem; }
+.training-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 12px; }
+.training-tool .script-builder-field { min-width: 0; font-size: .87rem; }
+.training-tool input, .training-tool textarea { width:100%; box-sizing:border-box; background:var(--bg-panel-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:12px; font:inherit; resize:vertical; }
+.training-tool .script-output { display:grid; gap:12px; }
+.training-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.training-draft { border-top:1px solid var(--border); padding:12px 0; display:grid; gap:8px; overflow-wrap:anywhere; }
+.training-feedback { padding-left:20px; display:grid; gap:12px; margin:12px 0; }
+.training-feedback p { color:var(--text-muted); margin:4px 0; }
+.training-error { color:#ff8f8f; overflow-wrap:anywhere; }

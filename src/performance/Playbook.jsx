@@ -2,9 +2,9 @@ import React,{useMemo,useState} from "react";
 import {isManager,isAdmin} from "./domain";
 import {SCRIPT_CATEGORIES,SEGMENT_LIBRARY,EDUCATION_DRILLS} from "./learning";
 const fresh=(teamId="")=>({scriptId:null,title:"",body:"",category:"Meet & greet",teamId,segment:"universal",make:"",source:""});
-export default function Playbook({view,run,busy,selectedScript,taskId,onEducation}){
+export default function Playbook({view,run,busy,selectedScript,taskId,onEducation,initialDraft}){
   const manager=isManager(view.actor),admin=isAdmin(view.actor);
-  const [form,setForm]=useState(null),[search,setSearch]=useState(""),[filter,setFilter]=useState("all");
+  const [form,setForm]=useState(()=>initialDraft&&manager?{...fresh(admin?"":view.actor.teamIds[0]||""),...initialDraft}:null),[search,setSearch]=useState(""),[filter,setFilter]=useState("all");
   const selected=view.scripts.find(s=>s.id===selectedScript);
   const scripts=useMemo(()=>view.scripts.filter(s=>(filter==="all"||s.segment===filter)&&((s.title+" "+s.category+" "+s.make+" "+s.body).toLowerCase().includes(search.toLowerCase()))),[view.scripts,filter,search]);
   const canEdit=s=>manager&&(admin||(s.teamId&&view.actor.teamIds.includes(s.teamId)));

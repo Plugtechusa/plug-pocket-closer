@@ -8,6 +8,7 @@ import {academyCommand} from "../commercial/academy.mjs";
 import {authenticate,HttpError,uuid} from "./coach.mjs";
 import {PerformanceError} from "../../src/performance/domain.js";
 import {listLocations,viewWorkspace,mutateWorkspace,redeemInvite,rateLimit,one} from "./store.mjs";
+import {createTrainingToolService} from "./training-tools.mjs";
 import {createAiService} from "./ai-service.mjs";
 const env=process.env;
 if(env.PERFORMANCE_ENABLED!=="true")throw Error("Performance backend disabled. Enable only in authorized staging.");
@@ -23,6 +24,7 @@ if(billingEnabled&&(! /^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY||"")||!env.STR
 const stripe=billingEnabled?new Stripe(env.STRIPE_SECRET_KEY,{timeout:12000,maxNetworkRetries:0}):null;
 const billing=createBillingService({pool,stripe,enabled:billingEnabled,priceIds:readPriceIds(env),origin:env.ALLOWED_ORIGIN,webhookSecret:env.STRIPE_WEBHOOK_SECRET});
 const ai=createAiService({pool,catalog,key:env.OPENAI_API_KEY,budgetMicro:Number(env.MONTHLY_BUDGET_MICRO||100000000),enabled});
+const trainingTools=createTrainingToolService({pool,key:env.OPENAI_API_KEY,budgetMicro:Number(env.MONTHLY_BUDGET_MICRO||100000000),enabled});
 function json(res,status,data){res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});res.end(JSON.stringify(data));}
 async function rawBody(req,limit=16384){let n=0;const parts=[];for await(const part of req){n+=part.length;if(n>limit)throw new PerformanceError("Request too large.",413);parts.push(part);}return Buffer.concat(parts);}
 async function readBody(req){
@@ -39,7 +41,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(req.headers.origin&&req.headers.origin!==env.ALLOWED_ORIGIN)return json(res,403,{error:"Origin not allowed."});
     res.setHeader("Access-Control-Allow-Origin",env.ALLOWED_ORIGIN);res.setHeader("Vary","Origin");res.setHeader("Access-Control-Allow-Methods","POST, OPTIONS");res.setHeader("Access-Control-Allow-Headers","Authorization, Content-Type");
-    if(!["/api/performance","/api/performance/coach","/api/billing","/api/academy"].includes(req.url))return json(res,404,{error:"Not found."});
+    if(!["/api/performance","/api/performance/coach","/api/performance/tools","/api/billing","/api/academy"].includes(req.url))return json(res,404,{error:"Not found."});
     if(req.method==="OPTIONS"){res.writeHead(204);return res.end();}
     if(req.method!=="POST")return json(res,405,{error:"Method not allowed."});
     const body=await readBody(req);if(!body||typeof body!=="object"||Array.isArray(body))throw new PerformanceError("Invalid request.",400);
@@ -50,7 +52,7 @@ const server=http.createServer(async(req,res)=>{
     // be set to require an AAL2 session in staging and production.
     if(env.REQUIRE_MANAGER_MFA==="true"&&user.aal!=="aal2"){
       const manager=uuid(body.locationId)&&await one(pool,"SELECT 1 FROM dealership.members WHERE location_id=$1 AND user_id=$2 AND role='manager' AND active",[body.locationId,user.id]);
-      if((req.url==="/api/billing"&&body.action!=="locations")||(req.url==="/api/academy"&&["manager","invite","revokeInvite","graduate","activatePerformance"].includes(body.action))||(req.url==="/api/performance"&&manager&&["view","command"].includes(body.action)))throw new HttpError(403,"Verify an authenticator in Account Security to use dealership management.");
+      if((req.url==="/api/billing"&&body.action!=="locations")||(req.url==="/api/academy"&&["manager","invite","revokeInvite","graduate","activatePerformance"].includes(body.action))||(req.url==="/api/performance"&&manager&&["view","command"].includes(body.action))||(req.url==="/api/performance/tools"&&manager))throw new HttpError(403,"Verify an authenticator in Account Security to use dealership management.");
     }
     if(req.url==="/api/academy")return json(res,200,await academyCommand(pool,user,body));
     if(req.url==="/api/billing"){
@@ -62,6 +64,7 @@ const server=http.createServer(async(req,res)=>{
        default:throw new CheckoutError(400,"Unknown billing action.");
       }
     }
+    if(req.url.endsWith("/tools")){const {locationId,...raw}=body;return json(res,200,await trainingTools(user.id,locationId,raw));}
     if(req.url.endsWith("/coach")){const {locationId,...raw}=body;return json(res,200,await ai(user.id,locationId,raw));}
     switch(body.action){
       case "locations":return json(res,200,{locations:await listLocations(pool,user.id)});

@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS performance.ai_requests(
   id uuid NOT NULL,
   location_id uuid NOT NULL,
   session_id uuid NOT NULL,
-  action text NOT NULL CHECK(action IN ('start','turn','grade')),
+  action text NOT NULL CHECK(action IN ('start','turn','grade','script','objection')),
   request_hash text NOT NULL,
   status text NOT NULL CHECK(status IN ('pending','done','failed')),
   cost_micro bigint NOT NULL CHECK(cost_micro>=0),

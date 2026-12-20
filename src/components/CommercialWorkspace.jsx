@@ -5,11 +5,13 @@ import {academyRequest,billingRequest,getMfa,enrollMfa,verifyMfa} from "../perfo
 import {BEGINNER_MODULES} from "../data/beginnerModules";
 import {ADVANCED_MODULES} from "../data/advancedModules";
 import {formatUsd} from "../data/dealershipPlans";
+import ScriptBuilder from "./ScriptBuilder";
+import ObjectionCrusher from "./ObjectionCrusher";
 import PerformanceCoach from "../performance/PerformanceCoach";
 const modules=[...BEGINNER_MODULES,...ADVANCED_MODULES];
 const dates=v=>v?new Date(v).toLocaleDateString():"—";
 function AcademyLearner({token,id}){
- const [data,setData]=useState(null),[moduleId,setModuleId]=useState(0),[challenge,setChallenge]=useState(null),[answers,setAnswers]=useState([]),[result,setResult]=useState(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[practice,setPractice]=useState(false);
+ const [data,setData]=useState(null),[moduleId,setModuleId]=useState(0),[challenge,setChallenge]=useState(null),[answers,setAnswers]=useState([]),[result,setResult]=useState(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[practice,setPractice]=useState(false),[tool,setTool]=useState("");
  useEffect(()=>{let alive=true;academyRequest(token,"view",{enrollmentId:id}).then(v=>{if(alive){setData(v);setModuleId(v.nextModule??18)}}).catch(e=>alive&&setError(e.message));return()=>{alive=false}},[id,token]);
  async function run(action,fields={}){setBusy(true);setError("");try{const out=await academyRequest(token,action,{enrollmentId:id,...fields});if(out.challenge){setChallenge(out.challenge);setAnswers(Array(out.challenge.questions.length).fill(null));setResult(null);}else if(action==="submit"){setResult(out);setChallenge(null);}const v=await academyRequest(token,"view",{enrollmentId:id});setData(v);return out;}catch(e){setError(e.message);}finally{setBusy(false);}}
  if(!data)return <p role={error?"alert":"status"}>{error||"Loading Academy…"}</p>;
@@ -25,6 +27,7 @@ function AcademyLearner({token,id}){
   {active&&moduleId>0&&!challenge&&<div className="perf-actions"><button className="btn btn-primary" disabled={busy} onClick={()=>run("start",{moduleId})}>Start Verified Assessment</button><button className="btn btn-secondary" onClick={()=>setPractice(v=>!v)}>{practice?"Close AI practice":"Practice with AI coach"}</button>{result?.passed&&moduleId<18&&<button className="btn btn-secondary" onClick={()=>{setModuleId(moduleId+1);setResult(null);setPractice(false);}}>Next module</button>}</div>}
   </section>
   {challenge&&<section className="perf-panel"><h3>Academy competency assessment</h3><p className="muted">Pass at 70% or higher. This attempt expires after 30 minutes.</p><form className="perf-form" onSubmit={ev=>{ev.preventDefault();run("submit",{challengeId:challenge.id,answers});}}>{challenge.questions.map((q,i)=><fieldset key={i}><legend>{q.question}</legend>{q.options.map((option,j)=><label key={j}><input type="radio" name={"academy-"+i} checked={answers[i]===j} onChange={()=>setAnswers(a=>a.map((x,k)=>k===i?j:x))}/>{option}</label>)}</fieldset>)}<button className="btn btn-primary" disabled={busy||answers.some(x=>x===null)}>Submit for server scoring</button></form></section>}
+  {active&&<section className="perf-panel"><div className="perf-actions"><button className="btn btn-secondary" onClick={()=>setTool(tool==="script"?"":"script")}>Script Builder</button><button className="btn btn-secondary" onClick={()=>setTool(tool==="objection"?"":"objection")}>Objection Crusher</button></div>{tool==="script"&&<ScriptBuilder isDemo={false} token={token} locationId={e.location_id}/ >}{tool==="objection"&&<ObjectionCrusher isDemo={false} token={token} locationId={e.location_id}/>}</section>}
   {practice&&active&&<PerformanceCoach key={moduleId} view={{locationId:e.location_id,profile:{segments:[],makes:[]}}} token={token} isDemo={false} education={{moduleId,track:"universal"}} onChange={async()=>{}}/>}
   {error&&<p role="alert" className="perf-error">{error}</p>}
  </div>;
