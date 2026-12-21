@@ -32,7 +32,7 @@ function AcademyLearner({token,id}){
   {error&&<p role="alert" className="perf-error">{error}</p>}
  </div>;
 }
-function Security({onMfaReady}){
+export function Security({onMfaReady}){
  const [state,setState]=useState(null),[setup,setSetup]=useState(null),[code,setCode]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  useEffect(()=>{let alive=true;getMfa().then(v=>alive&&setState(v)).catch(e=>alive&&setError(e.message));return()=>{alive=false}},[]);
  async function start(){setBusy(true);setError("");try{setSetup(await enrollMfa());}catch(e){setError(e.message);}finally{setBusy(false);}}

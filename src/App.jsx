@@ -13,6 +13,7 @@ import ObjectionCrusher from "./components/ObjectionCrusher";
 import ScriptBuilder from "./components/ScriptBuilder";
 import LiveSimulator from "./components/LiveSimulator";
 import Payment from "./components/Payment";
+import PlatformOwner from "./components/PlatformOwner";
 import DealerSignup from "./components/DealerSignup";
 import {startDealerDemo,restoreStandardDemo} from "./performance/demo";
 import PerformanceWorkspace from "./components/PerformanceWorkspace";
@@ -21,7 +22,7 @@ import "./App.css";
 
 const ALL_MODULES = [...BEGINNER_MODULES, ...ADVANCED_MODULES];
 
-function Landing({ onEnter, onPerformance,onDealer,onJoin }) {
+function Landing({ onEnter, onPerformance,onDealer,onJoin,onOwner }) {
   return (
     <div className="landing">
       <div className="landing-hero">
@@ -36,6 +37,7 @@ function Landing({ onEnter, onPerformance,onDealer,onJoin }) {
         </p>
         <div className="landing-dealer-actions"><button className="btn btn-primary btn-lg" onClick={onDealer}>Register My Dealership</button><button className="btn btn-secondary btn-lg" onClick={onJoin}>Join My Dealership</button><button className="btn btn-secondary btn-lg" onClick={onPerformance}>Sign In</button></div>
         <div className="landing-demo-actions"><button className="btn btn-secondary" onClick={onEnter}>Start Training</button><button className="btn btn-secondary" onClick={onPerformance}>Dealership Performance</button></div>
+        <button className="owner-link" onClick={onOwner}>Platform owner</button>
         <div className="landing-stats">
           <div>
             <strong>{ALL_MODULES.length}</strong>
@@ -404,17 +406,19 @@ function AuthenticatedApp() {
 
 function Gate() {
   const { isAuthenticated } = useSession();
+  const [wantsOwner,setWantsOwner]=useState(()=>new URLSearchParams(window.location.search).get("owner")==="1");
   const [wantsAuth, setWantsAuth] = useState(false);
   const [wantsPerformance, setWantsPerformance] = useState(()=>new URLSearchParams(window.location.search).get("verified")!=="dealer"&&(new URLSearchParams(window.location.search).has("verified")||new URLSearchParams(window.location.search).has("checkout")));
   const [wantsDealer,setWantsDealer]=useState(()=>new URLSearchParams(window.location.search).get("verified")==="dealer"),[signupDemo,setSignupDemo]=useState(false),[join,setJoin]=useState(false);
   const shell=(content,onBack,label="Back to Pocket Closer")=><div className="app-shell"><header className="app-header"><div className="app-logo">🔑 PLUG <span className="accent">Pocket Closer</span></div><button className="btn btn-secondary" onClick={onBack}>{label}</button></header><main className="app-main">{content}</main></div>;
+  if(wantsOwner)return shell(<PlatformOwner/>,()=>{void signOutPerformance();setWantsOwner(false);window.history.replaceState(null,"",window.location.pathname)});
   if(wantsDealer)return shell(<DealerSignup initialVerified={new URLSearchParams(window.location.search).get("verified")==="dealer"} onBack={()=>{void signOutPerformance();setWantsDealer(false);window.history.replaceState(null,"",window.location.pathname)}} onAccount={()=>{setWantsDealer(false);setJoin(false);setWantsPerformance(true);window.history.replaceState(null,"",window.location.pathname)}} onDemoWorkspace={r=>{startDealerDemo(r);setWantsDealer(false);setSignupDemo(true)}}/>,()=>{void signOutPerformance();setWantsDealer(false);window.history.replaceState(null,"",window.location.pathname)});
   if(signupDemo)return shell(<PerformanceWorkspace initialMode="demo"/>,()=>{restoreStandardDemo();setSignupDemo(false)});
   if (wantsPerformance) return <div className="app-shell"><header className="app-header"><div className="app-logo">🔑 PLUG <span className="accent">Pocket Closer</span></div><button className="btn btn-secondary" onClick={()=>{void signOutPerformance();setWantsPerformance(false);}}>Back to Academy</button></header><main className="app-main"><PerformanceWorkspace initialMode="verified" initialAuthForm={join?"signup":"login"} /></main></div>;
 
   if (isAuthenticated) return <AuthenticatedApp />;
   if (wantsAuth) return <AuthScreens onVerified={()=>setWantsPerformance(true)} />;
-  return <Landing onEnter={() => setWantsAuth(true)} onDealer={()=>setWantsDealer(true)} onJoin={()=>{setJoin(true);setWantsPerformance(true)}} onPerformance={() => {setJoin(false);setWantsPerformance(true)}} />;
+  return <Landing onOwner={()=>setWantsOwner(true)} onEnter={() => setWantsAuth(true)} onDealer={()=>setWantsDealer(true)} onJoin={()=>{setJoin(true);setWantsPerformance(true)}} onPerformance={() => {setJoin(false);setWantsPerformance(true)}} />;
 }
 
 export default function App() {

@@ -67,3 +67,5 @@ export const academyRequest=(token,action,data={})=>secured("/api/academy",token
 export const trainingToolRequest=(token,locationId,data)=>secured("/api/performance/tools",token,{locationId,...data});
 
 export const dealerSignupRequest=(token,action,data={})=>secured("/api/dealer/signup",token,{action,...data});
+
+export const platformOwnerRequest=(token,action,data={})=>secured("/api/platform/owner",token,{action,...data});

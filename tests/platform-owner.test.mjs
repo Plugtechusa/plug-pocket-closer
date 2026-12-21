@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {randomUUID} from "node:crypto";
+import {PGlite} from "../server/performance/node_modules/@electric-sql/pglite/dist/index.js";
+import {platformOwnerCommand} from "../server/commercial/platform-owner.mjs";
+import {newDealerForm} from "../src/data/dealerSignup.js";
+import {dealerSignupCommand} from "../server/commercial/dealer-signup.mjs";
+test("Owner isolation, mandatory MFA, measured totals, review queue, support cases and privilege boundaries",async()=>{
+ const db=new PGlite(),conn={query:async(q,p=[])=>{const r=await db.query(q,p);return {...r,rowCount:r.affectedRows??r.rows.length}},release(){}},pool={query:conn.query,connect:async()=>conn};
+ try{
+  for(const n of ["dealership_entitlements.sql","performance/schema.sql","commercial/schema.sql"])await db.exec(await readFile(new URL("../server/"+n,import.meta.url),"utf8"));
+  await db.exec("CREATE ROLE pocket_closer_runtime; CREATE ROLE anon; CREATE ROLE authenticated;");
+  await db.exec(await readFile(new URL("../server/commercial/platform_owner_upgrade.sql",import.meta.url),"utf8"));
+  const owner={id:randomUUID(),email:"owner@example.test",aal:"aal2"},dealer={id:randomUUID(),email:"gm@example.test",aal:"aal2"};
+  await db.query("INSERT INTO platform.owners(user_id) VALUES($1)",[owner.id]);
+  const {application}=await dealerSignupCommand(pool,dealer,{action:"submit",registration:{...newDealerForm(true),acceptAuthority:true}});
+  const location=randomUUID();await db.query("INSERT INTO dealership.locations(id,name) VALUES($1,'Fictional Store')",[location]);
+  await db.query("INSERT INTO dealership.performance_licenses(location_id,tier_id,capacity,starts_at,ends_at,status,billing_subscription_ref) VALUES($1,'dealership',20,now()-interval '1 day',now()+interval '20 days','active','test-only')",[location]);
+  const config={aiEnabled:false,billingEnabled:false,monthlyBudgetMicro:100000000},run=(user,action,fields={})=>platformOwnerCommand(pool,user,{action,...fields},config);
+  await assert.rejects(run(dealer,"dashboard"),/not assigned/);
+  assert.equal((await run({...owner,aal:"aal1"},"access")).mfaRequired,true);
+  await assert.rejects(run({...owner,aal:"aal1"},"dashboard"),/Authenticator/);
+  const s=await run(owner,"dashboard");assert.equal(s.summary.mrrCents,39900);assert.equal(s.summary.pending,1);assert.equal(s.summary.aiMicro,0);
+  const review={requestId:randomUUID(),applicationId:application.id,decision:"approve",verifiedEmail:dealer.email,note:"Fictional dealership verification"};
+  await assert.rejects(run(dealer,"review",review),/not assigned/);
+  await assert.rejects(run(owner,"review",{...review,verifiedEmail:"wrong@example.test"}),/match/);
+  await run(owner,"review",review);await run(owner,"review",review);
+  await assert.rejects(run(owner,"review",{...review,requestId:randomUUID()}),/already queued/);
+  assert.equal((await dealerSignupCommand(pool,dealer,{action:"status"})).application.status,"pending");
+  await run(owner,"case.open",{requestId:randomUUID(),locationId:location,subject:"Demo follow-up",category:"Onboarding",note:"Internal note"});
+  const caseId=(await run(owner,"dashboard")).actions.find(a=>a.kind==="case_open").target_id;
+  await run(owner,"case.status",{requestId:randomUUID(),caseId,status:"Resolved",note:"Completed demo"});
+  assert.equal((await run(owner,"dashboard")).actions.length,3);
+  await db.exec("SET ROLE pocket_closer_runtime");
+  await assert.rejects(db.query("INSERT INTO platform.owners(user_id) VALUES($1)",[dealer.id]),/permission denied/);
+  await assert.rejects(db.query("UPDATE platform.actions SET details='{}'"),/permission denied/);
+  await assert.rejects(db.query("INSERT INTO platform.actions(id,actor_id,kind,target_id,details) VALUES($1,$2,'case_open',$3,'{}')",[randomUUID(),dealer.id,location]),/row-level security/);
+  await db.exec("RESET ROLE; SET ROLE authenticated");
+  await assert.rejects(db.query("SELECT * FROM platform.actions"),/permission denied/);
+  await db.exec("RESET ROLE");
+  await db.query("UPDATE platform.owners SET active=false WHERE user_id=$1",[owner.id]);await assert.rejects(run(owner,"dashboard"),/not assigned/);
+ }finally{await db.close();}
+});
