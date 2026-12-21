@@ -1,3 +1,4 @@
+import {OBJECTION_SKILLS,OBJECTION_TRACKS,adaptiveProfile,advanceAdaptive,nextAdaptiveCase,visibleAdaptiveChallenge,answerAdaptiveChallenge,availableFocus} from "../data/adaptiveObjections.js";
 import {SKILLS,SCRIPT_CATEGORIES,CHANNELS,QUESTION_BANK,MODULE_SKILL} from "./learning.js";
 export class PerformanceError extends Error {
   constructor(message,status=400){super(message);this.status=status;}
@@ -19,7 +20,7 @@ const addDays=(date,n)=>new Date(Date.parse(date+"T00:00:00Z")+n*86400000).toISO
 const uniq=a=>[...new Set(a)];
 const strArray=(v,max,length)=>{if(!Array.isArray(v)||v.length>max)fail("Invalid list.");return uniq(v.map(s=>clean(s,length)));};
 export const PERIODS={daily:1,weekly:7,monthly:30,quarterly:90,once:null};
-export const TASK_TYPES=["Roleplay","Knowledge check","Script review","Training exercise","Manager follow-up"];
+export const TASK_TYPES=["Roleplay","Knowledge check","Script review","Training exercise","Manager follow-up","Objection drill"];
 export const isManager=m=>m?.role==="manager"||m?.role==="admin";
 export const isAdmin=m=>m?.role==="admin";
 export const JOB_TITLES={admin:["GM","GSM"],manager:["New Car Manager","Used Car Manager","Sales Manager","BDC Manager"],rep:["Sales Staff","Closer","BDC Staff"]};
@@ -102,7 +103,7 @@ export function workspaceView(state,actorId,now,questionBank=QUESTION_BANK){
   const scripts=state.scripts.filter(p=>visibleScript(actor,p)&&(p.status==="approved"||isManager(actor))).map(p=>({...p,versions:isManager(actor)?p.versions:[],body:p.body}));
   return {version:state.version,locationId:state.locationId,profile:state.profile,actor:safeProfile(actor),
     teams:state.teams.filter(t=>canTeam(actor,t.id)),members:people,tasks,completions:state.completions.filter(c=>allowed.has(c.userId)),
-    posts,scripts,assessments,profiles:people.filter(m=>allowed.has(m.id)&&m.role==="rep").map(m=>({userId:m.id,...skillProfile(assessments,m.id,now)})),
+    posts,scripts,assessments,objectionProfiles:[...allowed].map(userId=>({userId,...adaptiveProfile(state.objectionProgress?.find(p=>p.userId===userId))})),profiles:people.filter(m=>allowed.has(m.id)&&m.role==="rep").map(m=>({userId:m.id,...skillProfile(assessments,m.id,now)})),
     invites:isAdmin(actor)?state.invites.map(i=>({id:i.id,name:i.name,email:i.email,role:i.role,title:titleFor(i),teamIds:i.teamIds,expiresAt:i.expiresAt,status:i.status})):
       isManager(actor)?state.invites.filter(i=>i.role==="rep"&&i.teamIds.every(id=>canTeam(actor,id))).map(i=>({id:i.id,name:i.name,email:i.email,role:i.role,title:titleFor(i),teamIds:i.teamIds,expiresAt:i.expiresAt,status:i.status})):[],
     challenges:state.challenges.filter(c=>c.userId===actor.id&&!c.usedAt&&c.expiresAt>now).map(c=>publicChallenge(c,questionBank)),
@@ -208,16 +209,23 @@ export function applyCommand(state,actorId,cmd,ctx){
       const type=oneOf(cmd.taskType,TASK_TYPES),assignees=checkedTargets(s,a,cmd.assignees),dueDate=isoDate(cmd.dueDate);
       if(dueDate<today)fail("Due date cannot be in the past.");
       const repeat=oneOf(cmd.repeat,Object.keys(PERIODS)),skillId=oneOf(cmd.skill,SKILLS.map(s=>s.id));
-      let scriptId=null,moduleId=null,segment="universal",make="";
+      let scriptId=null,moduleId=null,segment="universal",make="",objectionFocus="auto";
       if(type==="Roleplay"){
         if(!Number.isInteger(cmd.moduleId)||MODULE_SKILL[cmd.moduleId]!==skillId)fail("Choose a matching curriculum scenario.");moduleId=cmd.moduleId;
         segment=oneOf(cmd.segment||"universal",["universal","new","used","manufacturer"]);
         if(segment==="manufacturer"){make=clean(cmd.make,50);if(!s.profile.segments.includes("new")||!s.profile.makes.includes(make))fail("Select a configured manufacturer.");}
         else if(segment!=="universal"&&!s.profile.segments.includes(segment))fail("Training track not configured.");
       }
+      if(type==="Objection drill"){
+        if(skillId!=="objections")fail("Objection drills use the objection-handling competency.");
+        objectionFocus=oneOf(cmd.objectionFocus||"auto",["auto",...Object.keys(OBJECTION_SKILLS)]);
+        segment=oneOf(cmd.segment||"universal",Object.keys(OBJECTION_TRACKS));
+        make=validateObjectionTrack(s,segment,cmd.make||"");
+        if(objectionFocus!=="auto"&&!availableFocus("adaptive",segment).includes(objectionFocus))fail("Choose a focus supported for this context.");
+      }
       if(type==="Script review"){const sc=s.scripts.find(x=>x.id===cmd.scriptId&&x.status==="approved"&&visibleScript(a,x));if(!sc||(sc.teamId&&assignees.some(id=>!s.members.find(m=>m.id===id).teamIds.includes(sc.teamId))))fail("Select an approved script visible to all assignees.");scriptId=sc.id;}
       const title=clean(cmd.title,120);
-      s.tasks.push({id:id(),title,description:optional(cmd.description,2000),type,skill:skillId,assignees,dueDate,repeat,scriptId,moduleId,segment,make,createdBy:a.id,createdAt:now,archived:false});
+      s.tasks.push({id:id(),title,description:optional(cmd.description,2000),type,skill:skillId,assignees,dueDate,repeat,scriptId,moduleId,segment,make,objectionFocus,createdBy:a.id,createdAt:now,archived:false});
       activity(s,a,"Assignment created",title,now);break;}
     case "task.archive":{
       const t=s.tasks.find(t=>t.id===cmd.taskId&&!t.archived);if(!t||(!isAdmin(a)&&!(isManager(a)&&t.createdBy===a.id&&t.assignees.every(id=>allowedReps(s,a).some(x=>x.id===id)))))fail("Assignment unavailable.",403);
@@ -225,7 +233,7 @@ export function applyCommand(state,actorId,cmd,ctx){
     case "task.complete":{
       const t=s.tasks.find(t=>t.id===cmd.taskId&&!t.archived&&has(t.assignees,a.id));
       if(!t||a.role!=="rep")fail("Assignment unavailable.",403);
-      if(["Knowledge check","Roleplay"].includes(t.type))fail("Complete the scored activity first.");
+      if(["Knowledge check","Roleplay","Objection drill"].includes(t.type))fail("Complete the scored activity first.");
       if(t.type==="Script review"&&!s.scripts.some(x=>x.id===t.scriptId&&x.status==="approved"&&visibleScript(a,x)))fail("Approved script is unavailable.");
       completeFromEvidence(s,a,t,now,optional(cmd.note,500));break;}
     case "post.create":{
@@ -275,6 +283,11 @@ export function applyCommand(state,actorId,cmd,ctx){
     case "script.archive":{
       const p=s.scripts.find(p=>p.id===cmd.scriptId);if(!p||!scriptAllowed(a,p))fail("Script unavailable.",403);
       p.status="archived";activity(s,a,"Playbook archived",p.title,now);break;}
+    case "adaptive.start":
+    case "adaptive.answer":{
+      const out=adaptiveCommand(s,a.id,cmd,ctx);
+      return out;
+    }
     case "assessment.start":{
       if(a.role!=="rep")fail("Select a salesperson account for practice.",403);
       const skillId=oneOf(cmd.skill,SKILLS.map(s=>s.id));let taskId=null;
@@ -298,6 +311,61 @@ export function applyCommand(state,actorId,cmd,ctx){
     default:fail("Unknown command.");
   }
   s.version++;return {state:s,result};
+}
+export function validateObjectionTrack(state,track,make){
+ if(!Object.hasOwn(OBJECTION_TRACKS,track))fail("Choose a valid training context.");
+ if(track==="manufacturer"){
+  if(typeof make!=="string"||!state.profile?.makes?.includes(make)||!state.profile?.segments?.includes("new"))fail("Select a configured manufacturer.");
+  return make;
+ }
+ if(["new","used"].includes(track)&&!state.profile?.segments?.includes(track))fail("Training track not configured.");
+ return "";
+}
+export function adaptiveStartSpec(state,userId,cmd,{academyOnly=false,now=new Date().toISOString()}={}){
+ const a=actorFor(state,userId),taskId=cmd.taskId||null;
+ const task=taskId&&state.tasks.find(t=>t.id===taskId&&t.type==="Objection drill"&&!t.archived&&t.assignees.includes(userId));
+ if(taskId&&(!task||a.role!=="rep"||academyOnly))fail("Objection assignment unavailable.",403);
+ if(task&&taskStatus(state,task,userId,dateNow(now)).complete)fail("This assignment cycle is already complete.",409);
+ const track=task?task.segment||"universal":cmd.track||"universal",make=task?task.make||"":cmd.make||"";
+ if(academyOnly&&track!=="universal")fail("Academy practice uses universal scenarios.",403);
+ if(typeof track!=="string"||typeof make!=="string")fail("Invalid training context.");
+ const difficulty=task?"adaptive":oneOf(cmd.difficulty||"adaptive",["adaptive","beginner","intermediate","advanced"]);
+ const focus=task?task.objectionFocus||"auto":oneOf(cmd.focus||"auto",["auto",...Object.keys(OBJECTION_SKILLS)]);
+ if(focus!=="auto"&&!availableFocus(difficulty,track).includes(focus))fail("Choose a focus available in this context.");
+ const progress=state.objectionProgress?.find(p=>p.userId===userId);
+ const cycle=task?occurrence(task,dateNow(now)):null;
+ return {taskId,cycle,track,make:validateObjectionTrack(state,track,make),difficulty,focus,progress};
+}
+export function adaptiveCommand(state,userId,cmd,ctx){
+ const a=actorFor(state,userId),s=clone(state),now=ctx.now,id=ctx.id;
+ const old=s.objectionProgress||[];
+ const progress=old.find(p=>p.userId===userId)||{userId,level:"beginner",history:[],active:null};
+ // Profile and pending answer keys remain private; workspaceView exposes aggregates only.
+ if(cmd.type==="adaptive.start"){
+  const spec=adaptiveStartSpec(s,userId,cmd,{academyOnly:ctx.academyOnly,now});
+  if(progress.history.filter(h=>h.at.slice(0,10)===dateNow(now)).length>=40)fail("Daily practice limit reached. Try again tomorrow.",429);
+  const caseData=ctx.generatedCase||nextAdaptiveCase(progress,spec);
+  const challenge={id:id(),caseData,stage:0,hits:0,done:false,taskId:spec.taskId,cycle:spec.cycle,expiresAt:new Date(new Date(now).getTime()+30*60000).toISOString()};
+  progress.active=challenge;s.objectionProgress=[...old.filter(p=>p.userId!==userId),progress];s.version++;
+  return {state:s,result:{challenge:visibleAdaptiveChallenge(challenge),profile:adaptiveProfile(progress)}};
+ }
+ if(cmd.type!=="adaptive.answer")fail("Unknown objection command.");
+ const c=progress.active;
+ if(!c||c.id!==cmd.challengeId||c.done||c.expiresAt<=now||cmd.stage!==c.stage)fail("Objection challenge expired or answered. Start a new session.",409);
+ if(!Number.isInteger(cmd.selected)||cmd.selected<0||cmd.selected>3)fail("Choose one response.");
+ if(ctx.academyOnly&&(c.taskId||c.caseData.track!=="universal"))fail("Assignment unavailable.",403);
+ const wasTask=c.taskId&&s.tasks.find(t=>t.id===c.taskId&&t.type==="Objection drill"&&!t.archived&&t.assignees.includes(userId));
+ if(c.taskId&&(!wasTask||a.role!=="rep"||occurrence(wasTask,dateNow(now))!==c.cycle))fail("Assignment cycle unavailable.",409);
+ const {feedback,next}=answerAdaptiveChallenge(c,cmd.selected);
+ progress.active=next;
+ let summary=null;
+ if(next.done){const data=c.caseData,score=next.hits*50;const entry={id:c.id,baseId:data.baseId,score,skill:data.skill,level:data.level,track:data.track,source:data.source,adaptive:data.adaptive,at:now};
+  Object.assign(progress,advanceAdaptive(progress,entry));progress.active=null;
+  if(wasTask)completeFromEvidence(s,a,wasTask,now,"Two-part objection drill completed: "+score+"%. Developmental practice, not certification.");
+  summary={score,level:data.level,skill:data.skill,nextLevel:progress.level};
+ }
+ s.objectionProgress=[...old.filter(p=>p.userId!==userId),progress];s.version++;
+ return {state:s,result:{feedback,challenge:visibleAdaptiveChallenge(next),profile:adaptiveProfile(progress),summary}};
 }
 export function approvedGrounding(state,userId,segment,make){
   const a=actorFor(state,userId);

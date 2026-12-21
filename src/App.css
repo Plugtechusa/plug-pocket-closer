@@ -943,3 +943,7 @@
 .training-feedback { padding-left:20px; display:grid; gap:12px; margin:12px 0; }
 .training-feedback p { color:var(--text-muted); margin:4px 0; }
 .training-error { color:#ff8f8f; overflow-wrap:anywhere; }
+.ad-skill-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.ad-skill-grid>div{display:grid;gap:4px;background:var(--bg-panel-2);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:.85rem}
+.ad-skill-grid span{color:var(--text-muted)}
+.training-tool .quiz-question{overflow-wrap:anywhere;line-height:1.4}

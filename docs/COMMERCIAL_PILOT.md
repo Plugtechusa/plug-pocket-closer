@@ -183,3 +183,49 @@ With a verified licensed test account, confirm private draft isolation and
 revocation after deactivation. Before enabling paid AI, verify actual model
 availability, provider token costs, budget enforcement, valid responses and
 failure handling with a separately approved small test budget.
+
+## Adaptive Objection Crusher
+
+The adaptive pilot uses 36 authored starting cases across three levels, with
+eight objection-handling skills, randomized answer order, five fictional buyer
+styles, six training contexts and different second-stage follow-ups for a
+strong first answer versus a missed first answer. It favors less-practiced
+cases, avoids recent repeats when possible, and alternates targeted remedial
+practice with broader coverage. The curated bank is finite: cases can repeat
+after practice, especially when a particular focus and context are selected.
+
+Three consecutive 100% (two of two) adaptive conversations at the current
+level promote the learner; two consecutive 0% or 50% conversations at that
+level reduce difficulty. Manually selected levels are practice, not promotion
+evidence. Per-skill averages use the latest 60 conversations; histories retain
+the latest 120 and a cumulative count. Each answer is scored server-side
+against a privately stored challenge, expires after 30 minutes, and cannot be
+submitted twice. Verified users retain progress by assigned dealership and
+user; demo users retain fictional history on their device. Academy-only
+accounts may practice universal cases. Performance adds configured new,
+pre-owned and manufacturer contexts plus BDC and closing practice. Manufacturer
+training is contextual and requires exact verified model facts, not invented
+OEM specifications.
+
+Managers see skill-level progress for authorized active team members and can
+assign a targeted or personalized two-part objection drill, including recurring
+cycles. Both stages must be answered before assignment completion. These scores
+are developmental and intentionally separate from Academy graduation and the
+existing knowledge/roleplay competency score. No written demo response is
+assigned an AI score. Written coaching remains a separate practice bank with
+all 36 authored scenarios.
+
+The optional Generate fresh AI scenario button uses a strictly structured
+two-stage generation request, the existing shared objection usage ledger,
+same rate limits, and reservation against the monthly budget. No answer keys
+are sent to the learner before submission. Live execution is disabled until
+separately approved; structured generated cases and scoring were tested with
+a mock provider, not actual model quality. The app validates four distinct,
+reasonably balanced choices and valid answer indices, but human review of
+case quality and actual model costs remains necessary before activation.
+No new database schema or privileges are required: bounded progress lives
+inside the existing locked, private workspace JSON. Usage counts remain in
+the existing ledger. Test with `node --test tests/*.test.mjs` and the
+training-tools browser acceptance script. Test manager assignment via demo
+GM → Objection Crusher → Assign targeted drill, switch to the assigned rep,
+complete both turns, then confirm completion and return to GM to see progress.

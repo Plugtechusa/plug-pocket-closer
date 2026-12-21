@@ -76,6 +76,26 @@ test("PostgreSQL workspace, invitations, license/seat checks, cross-rooftop priv
   assert.deepEqual(await tools(repId,locationId,scriptReq),script);assert.equal(toolCalls,1);
   await assert.rejects(tools(repId,locationId,{...scriptReq,description:"Different description"}),/already used/);
   assert.equal((await pool.query("SELECT count(*)::int AS n FROM performance.ai_requests WHERE action='script'")).rows[0].n,1);
+  // Curated adaptive sessions persist only server-scored outcomes and reveal
+  // no answer keys in workspace or active-challenge responses.
+  const adaptiveReq={action:"adaptive.start",difficulty:"adaptive",focus:"auto",track:"universal",make:"",taskId:null};
+  const open=await disabled(repId,locationId,adaptiveReq);assert.equal(open.challenge.choices.length,4);assert.ok(!JSON.stringify(open).includes('"correct"'));
+  assert.equal((await disabled(repId,locationId,{action:"adaptive.profile"})).challenge.id,open.challenge.id);
+  await assert.rejects(disabled(adminId,locationId,{action:"adaptive.answer",challengeId:open.challenge.id,stage:0,selected:0}),/expired/);
+  let turn=await disabled(repId,locationId,{action:"adaptive.answer",challengeId:open.challenge.id,stage:0,selected:0});assert.equal(turn.challenge.stage,1);
+  await assert.rejects(disabled(repId,locationId,{action:"adaptive.answer",challengeId:open.challenge.id,stage:0,selected:0}),/answered/);
+  turn=await disabled(repId,locationId,{action:"adaptive.answer",challengeId:open.challenge.id,stage:1,selected:0});
+  assert.ok([0,50,100].includes(turn.summary.score));assert.equal(turn.profile.completed,1);
+  assert.equal((await viewWorkspace(pool,adminId,locationId)).objectionProfiles.find(p=>p.userId===repId).completed,1);
+  let generatedCalls=0;
+  const generator=createTrainingToolService({pool,key:"mock-only",enabled:true,budgetMicro:1000000,modelCall:async payload=>{
+    generatedCalls++;const ref=JSON.parse(payload.input);return {value:{context:"Fictional buyer has a question about the written dealership offer.",stages:ref.example},cost:750,input:100,output:100};
+  }});
+  const genReq={...adaptiveReq,action:"adaptive.generate",requestId:randomUUID()};
+  await assert.rejects(disabled(repId,locationId,genReq),/not enabled/);
+  const gen=await generator(repId,locationId,genReq);assert.equal(gen.challenge.source,"ai");assert.ok(!JSON.stringify(gen).includes('"correct"'));
+  assert.equal((await generator(repId,locationId,genReq)).challenge.id,gen.challenge.id);assert.equal(generatedCalls,1);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM performance.ai_requests WHERE action='objection'")).rows[0].n,1);
   await mutateWorkspace(pool,adminId,locationId,{type:"member.deactivate",memberId:repId});
   await assert.rejects(disabled(repId,locationId,{action:"list"}),/requires/);
   await assert.rejects(viewWorkspace(pool,repId,locationId),/active Performance/);

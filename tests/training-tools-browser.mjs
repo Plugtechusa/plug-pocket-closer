@@ -20,10 +20,15 @@ try{
  await page.getByRole("button",{name:"Save Draft",exact:true}).click();
  await page.getByRole("button",{name:"Objection Crusher",exact:true}).click();
  await page.getByLabel("Difficulty").selectOption("advanced");
+ await page.getByRole("button",{name:"Start adaptive practice",exact:true}).click();
  assert.equal(await page.locator(".quiz-option").count(),4);
  await page.locator(".quiz-option").first().click();
  assert.equal(await page.locator(".training-feedback li").count(),4);
- await page.getByLabel("Practice mode").selectOption("written");
+ await page.getByRole("button",{name:"Continue conversation"}).click();
+ await page.locator(".quiz-option").first().click();
+ await page.getByRole("button",{name:"See results"}).click();
+ await page.getByRole("heading",{name:/Conversation complete/}).waitFor();
+ await page.getByRole("button",{name:"Written-response coaching",exact:true}).click();
  await page.getByLabel("What would you say?").fill("I hear you. What part of this decision is most important to you?");
  await page.getByRole("button",{name:"See Coaching Example"}).click();
  await page.getByRole("heading",{name:"Coaching example (not graded)"}).waitFor();
