@@ -45,10 +45,16 @@ export function seedDemo(){
   }));
   return s;
 }
-let fallback=null;
-function read(){try{const data=localStorage.getItem(KEY);if(data){const s=JSON.parse(data);if(s.locationId==="demo-location")return s;}}catch{}return fallback||seedDemo();}
-function write(s){fallback=s;try{localStorage.setItem(KEY,JSON.stringify(s));}catch{}}
-export function resetDemo(){const s=seedDemo();write(s);return s;}
+let fallback=null,customDemo=null,customActive=false;
+export const isSignupDemo=()=>customActive;
+export function restoreStandardDemo(){customActive=false;}
+export function startDealerDemo(r){
+ const s=emptyWorkspace("demo-signup-location",r.name);s.members.push({id:"demo-gm",name:r.adminName,role:"admin",title:r.adminTitle,active:true,teamIds:[]});
+ customDemo=applyCommand(s,"demo-gm",{type:"profile.update",profile:{...s.profile,name:s.profile.name,kind:r.kind,segments:r.segments,makes:r.makes},adminTitle:r.adminTitle,setupTeams:true,enableBDC:r.roles.bdcStaff+r.roles.bdcManager>0},{now:today(),id:()=>crypto.randomUUID()}).state;customActive=true;return customDemo;
+}
+function read(){if(customActive&&customDemo)return customDemo;try{const data=localStorage.getItem(KEY);if(data){const s=JSON.parse(data);if(s.locationId==="demo-location")return s;}}catch{}return fallback||seedDemo();}
+function write(s){if(customActive){customDemo=s;return;}fallback=s;try{localStorage.setItem(KEY,JSON.stringify(s));}catch{}}
+export function resetDemo(){if(customActive){customActive=false;return read();}const s=seedDemo();write(s);return s;}
 export function demoView(actorId){const s=read();write(s);return workspaceView(s,actorId,today(),QUESTION_BANK);}
 export function demoActors(){return read().members.filter(m=>m.active).map(({id,name,role,title})=>({id,name,role,title}));}
 const generateId=()=>crypto.randomUUID();

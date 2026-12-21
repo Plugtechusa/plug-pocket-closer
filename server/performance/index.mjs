@@ -4,6 +4,7 @@ import pg from "pg";
 import Stripe from "stripe";
 import {createBillingService,billingLocations,billingStatus,readPriceIds} from "../commercial/billing.mjs";
 import {CheckoutError} from "../checkout.mjs";
+import {dealerSignupCommand} from "../commercial/dealer-signup.mjs";
 import {academyCommand} from "../commercial/academy.mjs";
 import {authenticate,HttpError,uuid} from "./coach.mjs";
 import {PerformanceError} from "../../src/performance/domain.js";
@@ -41,7 +42,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(req.headers.origin&&req.headers.origin!==env.ALLOWED_ORIGIN)return json(res,403,{error:"Origin not allowed."});
     res.setHeader("Access-Control-Allow-Origin",env.ALLOWED_ORIGIN);res.setHeader("Vary","Origin");res.setHeader("Access-Control-Allow-Methods","POST, OPTIONS");res.setHeader("Access-Control-Allow-Headers","Authorization, Content-Type");
-    if(!["/api/performance","/api/performance/coach","/api/performance/tools","/api/billing","/api/academy"].includes(req.url))return json(res,404,{error:"Not found."});
+    if(!["/api/performance","/api/performance/coach","/api/performance/tools","/api/billing","/api/academy","/api/dealer/signup"].includes(req.url))return json(res,404,{error:"Not found."});
     if(req.method==="OPTIONS"){res.writeHead(204);return res.end();}
     if(req.method!=="POST")return json(res,405,{error:"Method not allowed."});
     const body=await readBody(req);if(!body||typeof body!=="object"||Array.isArray(body))throw new PerformanceError("Invalid request.",400);
@@ -54,6 +55,7 @@ const server=http.createServer(async(req,res)=>{
       const manager=uuid(body.locationId)&&await one(pool,"SELECT 1 FROM dealership.members WHERE location_id=$1 AND user_id=$2 AND role='manager' AND active",[body.locationId,user.id]);
       if((req.url==="/api/billing"&&body.action!=="locations")||(req.url==="/api/academy"&&["manager","invite","revokeInvite","graduate","activatePerformance"].includes(body.action))||(req.url==="/api/performance"&&manager&&["view","command"].includes(body.action))||(req.url==="/api/performance/tools"&&manager))throw new HttpError(403,"Verify an authenticator in Account Security to use dealership management.");
     }
+    if(req.url==="/api/dealer/signup")return json(res,200,await dealerSignupCommand(pool,user,body));
     if(req.url==="/api/academy")return json(res,200,await academyCommand(pool,user,body));
     if(req.url==="/api/billing"){
       switch(body.action){

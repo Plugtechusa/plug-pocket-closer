@@ -32,10 +32,10 @@ export async function signInPerformance(email,password){
  }
  return {accessToken:data.session.access_token};
 }
-export async function registerPerformance(email,password){
+export async function registerPerformance(email,password,registrationMode="1"){
  if(!authClient)throw Error("Verified sign-up is not configured.");
- checked(await authClient.auth.signUp({email,password,options:{emailRedirectTo:redirect()}}));
- return "Check your email for verification, then sign in with your invitation.";
+ checked(await authClient.auth.signUp({email,password,options:{emailRedirectTo:redirect(registrationMode)}}));
+ return registrationMode==="dealer"?"Check your email to verify your account, then return to dealership registration and sign in.":"Check your email for verification, then sign in with your invitation.";
 }
 export async function sendPasswordReset(email){
  if(!authClient)throw Error("Verified sign-in is not configured.");
@@ -65,3 +65,5 @@ export const coachRequest=(token,locationId,data)=>secured("/api/performance/coa
 export const billingRequest=(token,action,data={})=>secured("/api/billing",token,{action,...data});
 export const academyRequest=(token,action,data={})=>secured("/api/academy",token,{action,...data});
 export const trainingToolRequest=(token,locationId,data)=>secured("/api/performance/tools",token,{locationId,...data});
+
+export const dealerSignupRequest=(token,action,data={})=>secured("/api/dealer/signup",token,{action,...data});

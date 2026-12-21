@@ -47,3 +47,20 @@ CREATE TABLE IF NOT EXISTS commercial.academy_challenges (
  expires_at timestamptz NOT NULL, used_at timestamptz
 );
 REVOKE ALL ON ALL TABLES IN SCHEMA commercial FROM PUBLIC;
+
+-- Private review queue. No browser role and no application runtime UPDATE privilege.
+CREATE TABLE IF NOT EXISTS commercial.dealer_applications (
+ id uuid PRIMARY KEY,
+ user_id uuid UNIQUE NOT NULL,
+ email text NOT NULL CHECK(length(email) BETWEEN 3 AND 254),
+ details jsonb NOT NULL CHECK(jsonb_typeof(details)='object' AND octet_length(details::text)<=12000),
+ status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+ location_id uuid UNIQUE REFERENCES dealership.locations(id),
+ created_at timestamptz NOT NULL DEFAULT now(),
+ reviewed_at timestamptz,
+ review_note text,
+ CHECK((status='approved')=(location_id IS NOT NULL)),
+ CHECK((status='pending')=(reviewed_at IS NULL))
+);
+ALTER TABLE commercial.dealer_applications ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON commercial.dealer_applications FROM PUBLIC;

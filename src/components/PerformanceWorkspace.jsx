@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
 import {isManager,isAdmin,canManage,titleFor} from "../performance/domain";
-import {demoActors,demoView,demoCommand,resetDemo,demoAccept,DEMO_NOTICE} from "../performance/demo";
+import {demoActors,demoView,demoCommand,resetDemo,demoAccept,DEMO_NOTICE,isSignupDemo,restoreStandardDemo} from "../performance/demo";
 import {performanceRequest,signOutPerformance} from "../performance/api";
 import VerifiedSignIn from "./VerifiedSignIn";
 import CommercialWorkspace from "./CommercialWorkspace";
@@ -15,7 +15,7 @@ import ScriptBuilder from "./ScriptBuilder";
 import ObjectionCrusher from "./ObjectionCrusher";
 import "../performance/performance.css";
 
-export default function PerformanceWorkspace({initialMode="demo"}){
+export default function PerformanceWorkspace({initialMode="demo",initialAuthForm="login"}){
   const [mode,setMode]=useState(initialMode==="verified"?"verified":"demo"),[actorId,setActorId]=useState("demo-gm"),[view,setView]=useState(()=>initialMode==="verified"?null:demoView("demo-gm"));
   const [token,setToken]=useState(null),[locations,setLocations]=useState([]),[locationId,setLocationId]=useState("");
   const [commercial,setCommercial]=useState(false);
@@ -59,7 +59,7 @@ export default function PerformanceWorkspace({initialMode="demo"}){
   function openScript(scriptId,taskId){setScriptDraft(null);setSelectedScript({scriptId,taskId});setTab("playbook");setRevision(v=>v+1);}
   function launchEducation(drill){if(isManager(view.actor)){setPreselect({title:drill.title,description:drill.objective+"\n"+drill.steps.join("\n")+"\nSuccess: "+drill.checkpoint,skill:drill.skill,taskType:"Roleplay",moduleId:drill.moduleId,segment:drill.track});setTab("assignments");setRevision(v=>v+1);}else{setPractice({skill:drill.skill,education:drill});setTab("practice");setRevision(v=>v+1);}}
   function assignPost(post){const assignees=view.members.filter(m=>m.role==="rep"&&canManage(view.actor,m)&&(!post.teamId||m.teamIds.includes(post.teamId))).map(m=>m.id);setPreselect({title:post.title,description:post.body.slice(0,2000),assignees});setTab("assignments");setRevision(v=>v+1);}
-  if(!isDemo&&!token)return <VerifiedSignIn onAuthenticated={authenticate} onDemo={()=>switchDemo()}/>;
+  if(!isDemo&&!token)return <VerifiedSignIn initialForm={initialAuthForm} onAuthenticated={authenticate} onDemo={()=>switchDemo()}/>;
   const selector=!isDemo&&token&&<div className="perf-panel"><div className="perf-heading"><label className="perf-inline">Dealership workspace<select value={locationId} disabled={busy} onChange={async e=>{setBusy(true);setError("");generation.current++;try{await loadLocation(token,e.target.value)}catch(err){setError(err.message)}finally{setBusy(false)}}}><option value="" disabled>Select location</option>{locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label><button className="btn btn-secondary perf-small" disabled={busy} onClick={switchVerified}>Sign out of workspace</button></div>
     <form className="perf-inline perf-wrap" onSubmit={redeem}><label>Redeem invitation<input value={inviteCode} onChange={e=>setInviteCode(e.target.value)} placeholder="Private invitation code"/></label><button className="btn btn-secondary" disabled={busy||!inviteCode.trim()}>Join Dealership</button></form></div>;
   if(!isDemo&&(commercial||!view))return <div className="perf-stack">{selector}<CommercialWorkspace token={token} teams={view?.teams||[]} teamLocationId={view?.locationId} onRefreshPerformance={async()=>{const list=await refreshLocations(token);if(list.length){await loadLocation(token,list[0].id);setCommercial(false);}}}/>{error&&<p role="alert" className="perf-error">{error}</p>}</div>;
@@ -72,6 +72,7 @@ export default function PerformanceWorkspace({initialMode="demo"}){
       {isDemo?<div className="perf-demo-control"><span className="perf-chip demo">DEMO WORKSPACE</span><label>Explore as<select value={actorId} disabled={busy} onChange={e=>switchDemo(e.target.value)}>{demoActors().map(a=><option key={a.id} value={a.id}>{a.name} — {titleFor(a)}</option>)}</select></label><div className="perf-actions"><button className="btn btn-secondary perf-small" onClick={switchVerified}>Verified sign in</button><button className="btn btn-secondary perf-small" onClick={()=>{if(window.confirm("Reset fictional demo data and changes?")){resetDemo();switchDemo();}}}>Reset demo</button></div></div>:
         <div className="perf-actions"><button className="btn btn-secondary perf-small" onClick={()=>setCommercial(true)}>Account &amp; Academy</button><button className="btn btn-secondary perf-small" onClick={async()=>{try{await reload();setNotice("Refreshed.")}catch(e){setError(e.message)}}}>Refresh</button></div>}
     </div>
+    {isDemo&&isSignupDemo()&&<section className="perf-panel"><h3>Your new dealership setup</h3><p className="muted">Your selected departments have been created in a separate fictional workspace. No real employee accounts or subscriptions exist.</p><div className="perf-actions"><button className="btn btn-primary" onClick={()=>navigate("team")}>Set up team & invitations</button><button className="btn btn-secondary" onClick={()=>navigate("assignments")}>Create training assignment</button><button className="btn btn-secondary" onClick={()=>navigate("playbook")}>Build a playbook</button><button className="btn btn-secondary" onClick={()=>{restoreStandardDemo();switchDemo()}}>Return to sample dealership</button></div></section>}
     {isDemo&&<p className="perf-demo-note">{DEMO_NOTICE} For privacy, do not enter actual customer or employee information.</p>}
     {selector}
     <nav className="perf-tabs" aria-label="Performance navigation">{tabs.map(([id,label])=><button key={id} type="button" disabled={busy} className={"perf-tab "+(tab===id?"active":"")} aria-current={tab===id?"page":undefined} onClick={()=>navigate(id)}>{label}</button>)}</nav>
