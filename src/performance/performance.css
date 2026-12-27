@@ -73,3 +73,9 @@
 .perf-bubble.rep {align-self:flex-end;border-color:var(--accent);}
 .perf-bubble p {white-space:pre-wrap;}
 @media(max-width:640px){.perf-header{flex-direction:column;padding:16px;}.perf-demo-control{width:100%;max-width:none;}.perf-panel{padding:14px;}.perf-grid{grid-template-columns:minmax(0,1fr);}.perf-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}.perf-metric{padding:12px;}.perf-metric strong{font-size:1.5rem;}.perf-priority{align-items:flex-start;flex-direction:column;}.perf-form-grid{grid-template-columns:minmax(0,1fr);}.perf-tabs{overflow-x:auto;flex-wrap:nowrap;scroll-padding:8px;}.perf-tab{white-space:nowrap;}.perf-header h1{overflow-wrap:anywhere;}}
+
+/* Prospecting Center: compact numeric entry on phones and responsive desktop. */
+.prospect-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px;}
+.prospect-fields input {font-variant-numeric:tabular-nums;}
+.prospect-target-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;}
+.prospect-target-list .perf-row strong {color:var(--accent);}

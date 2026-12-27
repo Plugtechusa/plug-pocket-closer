@@ -5,6 +5,7 @@ import {performanceRequest,signOutPerformance} from "../performance/api";
 import VerifiedSignIn from "./VerifiedSignIn";
 import CommercialWorkspace from "./CommercialWorkspace";
 import Overview from "../performance/Overview";
+import ProspectingCenter from "../performance/ProspectingCenter";
 import Team from "../performance/Team";
 import Assignments from "../performance/Assignments";
 import Board from "../performance/Board";
@@ -65,7 +66,7 @@ export default function PerformanceWorkspace({initialMode="demo",initialAuthForm
   if(!isDemo&&(commercial||!view))return <div className="perf-stack">{selector}<CommercialWorkspace token={token} teams={view?.teams||[]} teamLocationId={view?.locationId} onRefreshPerformance={async()=>{const list=await refreshLocations(token);if(list.length){await loadLocation(token,list[0].id);setCommercial(false);}}}/>{error&&<p role="alert" className="perf-error">{error}</p>}</div>;
   if(!view)return <div className="perf-stack">{selector}{error&&<p role="alert" className="perf-error">{error}</p>}<p>No assigned dealership yet. Ask your manager for an invitation tied to your verified email. <button className="link-btn" onClick={()=>switchDemo()}>Try the local demo instead</button></p></div>;
   const manager=isManager(view.actor),admin=isAdmin(view.actor);
-  const tabs=[["overview",manager?"Dashboard":"My Progress"],["team","Team"],["assignments",manager?"Assignments":"My Tasks"],...(!manager?[["practice","Practice"]]:[]),["board","Message Board"],["scripts","Script Builder"],["objections","Objection Crusher"],["playbook","Playbook"],...(admin?[["settings","Settings"]]:[])];
+  const tabs=[["overview",manager?"Dashboard":"My Progress"],["prospecting","Prospecting"],["team","Team"],["assignments",manager?"Assignments":"My Tasks"],...(!manager?[["practice","Practice"]]:[]),["board","Message Board"],["scripts","Script Builder"],["objections","Objection Crusher"],["playbook","Playbook"],...(admin?[["settings","Settings"]]:[])];
   const role=titleFor(view.actor);
   return <div className="performance-workspace">
     <div className="perf-header"><div><div className="perf-kicker">POCKET CLOSER PERFORMANCE</div><h1>{view.profile.name}</h1><p>{view.actor.name} · {role}</p></div>
@@ -79,6 +80,7 @@ export default function PerformanceWorkspace({initialMode="demo",initialAuthForm
     {error&&<div role="alert" className="perf-error">{error}</div>}{notice&&<div role="status" className="perf-success">{notice}</div>}
     <div className="perf-content" key={tab+"-"+revision}>
       {tab==="overview"&&<Overview view={view} onDrill={chooseDrill} onNavigate={navigate}/>}
+      {tab==="prospecting"&&<ProspectingCenter view={view} run={run} busy={busy} onDrill={chooseDrill} token={token} isDemo={isDemo}/>}
       {tab==="team"&&<Team view={view} run={run} busy={busy} isDemo={isDemo} acceptDemo={acceptDemo}/>}
       {tab==="assignments"&&<Assignments view={view} run={run} busy={busy} preselect={preselect} onPractice={openTask} onScript={openScript}/>}
       {tab==="practice"&&!manager&&<Practice view={view} run={run} busy={busy} token={token} isDemo={isDemo} assignment={practice?.assignment} skillInitial={practice?.skill} education={practice?.education} onReload={reload}/>}
