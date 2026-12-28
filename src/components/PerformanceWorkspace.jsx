@@ -6,6 +6,8 @@ import VerifiedSignIn from "./VerifiedSignIn";
 import CommercialWorkspace from "./CommercialWorkspace";
 import Overview from "../performance/Overview";
 import ProspectingCenter from "../performance/ProspectingCenter";
+import DailyCoach from "../performance/DailyCoach";
+import {SKILLS} from "../performance/learning";
 import Team from "../performance/Team";
 import Assignments from "../performance/Assignments";
 import Board from "../performance/Board";
@@ -29,7 +31,7 @@ export default function PerformanceWorkspace({initialMode="demo",initialAuthForm
   function switchDemo(id="demo-gm"){void signOutPerformance();setCommercial(false);generation.current++;setMode("demo");setToken(null);setLocations([]);setLocationId("");setActorId(id);setView(demoView(id));navigate("overview");}
   function switchVerified(){void signOutPerformance();setCommercial(false);generation.current++;setMode("verified");setView(null);setToken(null);setLocations([]);setLocationId("");navigate("overview");}
   async function refreshLocations(accessToken){const data=await performanceRequest(accessToken,"locations");setLocations(data.locations);return data.locations;}
-  async function loadLocation(accessToken,id){const data=await performanceRequest(accessToken,"view",{locationId:id});setView(data.view);setLocationId(id);navigate(isAdmin(data.view.actor)&&data.view.teams.length===0?"settings":"overview");}
+  async function loadLocation(accessToken,id){const data=await performanceRequest(accessToken,"view",{locationId:id});setView(data.view);setLocationId(id);navigate(data.view.actor.role==="rep"?"today":isAdmin(data.view.actor)&&data.view.teams.length===0?"settings":"overview");}
   async function authenticate(accessToken){setToken(accessToken);setCommercial(true);try{const list=await refreshLocations(accessToken);if(list.length)await loadLocation(accessToken,list[0].id);}catch(e){setError(e.message);}}
   async function reload(){
     if(isDemo)setView(demoView(actorId));
@@ -56,6 +58,7 @@ export default function PerformanceWorkspace({initialMode="demo",initialAuthForm
   async function redeem(e){e.preventDefault();setBusy(true);setError("");try{await performanceRequest(token,"redeem",{code:inviteCode.trim()});setInviteCode("");const list=await refreshLocations(token);if(list.length)await loadLocation(token,list[0].id);setNotice("Invitation accepted.");}catch(e){setError(e.message);}finally{setBusy(false);}}
   async function acceptDemo(id){try{const out=demoAccept(actorId,id);setView(out.view);setNotice("Fictional member added. Change demo role to try their account.");}catch(e){setError(e.message);}}
   function chooseDrill(skill,userId){if(isManager(view.actor)){setPreselect({skill,userId});setTab("assignments");setRevision(v=>v+1);}else{setPractice({skill});setTab("practice");setRevision(v=>v+1);}}
+  function focusTraining(skill,kind){if(kind==="objections"){setPractice(null);setTab("objections");setRevision(v=>v+1);return;}setPractice({skill,education:kind==="roleplay"?{moduleId:SKILLS.find(s=>s.id===skill)?.moduleId||2,track:"universal"}:null});setTab("practice");setRevision(v=>v+1);}
   function openTask(task){if(task.type==="Objection drill"){setPractice({assignment:task});setTab("objections");setRevision(v=>v+1);return;}setPractice({assignment:task,skill:task.skill});setTab("practice");setRevision(v=>v+1);}
   function openScript(scriptId,taskId){setScriptDraft(null);setSelectedScript({scriptId,taskId});setTab("playbook");setRevision(v=>v+1);}
   function launchEducation(drill){if(isManager(view.actor)){setPreselect({title:drill.title,description:drill.objective+"\n"+drill.steps.join("\n")+"\nSuccess: "+drill.checkpoint,skill:drill.skill,taskType:"Roleplay",moduleId:drill.moduleId,segment:drill.track});setTab("assignments");setRevision(v=>v+1);}else{setPractice({skill:drill.skill,education:drill});setTab("practice");setRevision(v=>v+1);}}
@@ -66,7 +69,7 @@ export default function PerformanceWorkspace({initialMode="demo",initialAuthForm
   if(!isDemo&&(commercial||!view))return <div className="perf-stack">{selector}<CommercialWorkspace token={token} teams={view?.teams||[]} teamLocationId={view?.locationId} onRefreshPerformance={async()=>{const list=await refreshLocations(token);if(list.length){await loadLocation(token,list[0].id);setCommercial(false);}}}/>{error&&<p role="alert" className="perf-error">{error}</p>}</div>;
   if(!view)return <div className="perf-stack">{selector}{error&&<p role="alert" className="perf-error">{error}</p>}<p>No assigned dealership yet. Ask your manager for an invitation tied to your verified email. <button className="link-btn" onClick={()=>switchDemo()}>Try the local demo instead</button></p></div>;
   const manager=isManager(view.actor),admin=isAdmin(view.actor);
-  const tabs=[["overview",manager?"Dashboard":"My Progress"],["prospecting","Prospecting"],["team","Team"],["assignments",manager?"Assignments":"My Tasks"],...(!manager?[["practice","Practice"]]:[]),["board","Message Board"],["scripts","Script Builder"],["objections","Objection Crusher"],["playbook","Playbook"],...(admin?[["settings","Settings"]]:[])];
+  const tabs=[...(!manager?[["today","Today"]]:[]),["overview",manager?"Dashboard":"My Progress"],["prospecting","Prospecting"],["team","Team"],["assignments",manager?"Assignments":"My Tasks"],...(!manager?[["practice","Practice"]]:[]),["board","Message Board"],["scripts","Script Builder"],["objections","Objection Crusher"],["playbook","Playbook"],...(admin?[["settings","Settings"]]:[])];
   const role=titleFor(view.actor);
   return <div className="performance-workspace">
     <div className="perf-header"><div><div className="perf-kicker">POCKET CLOSER PERFORMANCE</div><h1>{view.profile.name}</h1><p>{view.actor.name} · {role}</p></div>
@@ -79,6 +82,7 @@ export default function PerformanceWorkspace({initialMode="demo",initialAuthForm
     <nav className="perf-tabs" aria-label="Performance navigation">{tabs.map(([id,label])=><button key={id} type="button" disabled={busy} className={"perf-tab "+(tab===id?"active":"")} aria-current={tab===id?"page":undefined} onClick={()=>navigate(id)}>{label}</button>)}</nav>
     {error&&<div role="alert" className="perf-error">{error}</div>}{notice&&<div role="status" className="perf-success">{notice}</div>}
     <div className="perf-content" key={tab+"-"+revision}>
+      {tab==="today"&&!manager&&<DailyCoach view={view} run={run} busy={busy} token={token} isDemo={isDemo} onTraining={focusTraining} onProspecting={()=>navigate("prospecting")}/>}
       {tab==="overview"&&<Overview view={view} onDrill={chooseDrill} onNavigate={navigate}/>}
       {tab==="prospecting"&&<ProspectingCenter view={view} run={run} busy={busy} onDrill={chooseDrill} token={token} isDemo={isDemo}/>}
       {tab==="team"&&<Team view={view} run={run} busy={busy} isDemo={isDemo} acceptDemo={acceptDemo}/>}

@@ -1,3 +1,4 @@
+import {personalAction,assertPersonalAccess,validatePersonalRequest,makePersonalPayload,validatePersonalResult} from "./personal-coach.mjs";
 import {randomUUID} from "node:crypto";
 import {PerformanceError,adaptiveCommand,adaptiveStartSpec} from "../../src/performance/domain.js";
 import {ADAPTIVE_BANK,adaptiveProfile,nextAdaptiveCase,visibleAdaptiveChallenge} from "../../src/data/adaptiveObjections.js";
@@ -11,6 +12,7 @@ const s=(value,max,min=0)=>typeof value==="string"&&value.trim().length>=min&&Bu
 const has=(entries,value)=>entries.some(([id])=>id===value);
 const fields={list:[],save:["title","body"],delete:["id"],script:["requestId","description","goal","channel","tone","refinement","short","previous"],objection:["requestId","objectionId","response"],"adaptive.profile":[],"adaptive.start":["difficulty","focus","track","make","taskId"],"adaptive.answer":["challengeId","stage","selected"],"adaptive.generate":["requestId","difficulty","focus","track","make","taskId"]};
 export function validateToolRequest(b){
+ if(b&&personalAction(b.action))return validatePersonalRequest(b);
  if(!b||typeof b!=="object"||Array.isArray(b)||!Object.hasOwn(fields,b.action)||Object.keys(b).some(k=>k!=="action"&&!fields[b.action].includes(k)))fail("Invalid training tool request.");
  switch(b.action){
  case "list":case "adaptive.profile":return {action:b.action};
@@ -76,6 +78,9 @@ export function createTrainingToolService({pool,key,budgetMicro=100000000,enable
  return async function tools(userId,locationId,raw){
   if(!uuid(locationId)||!uuid(userId))fail("Invalid location.");
   const b=validateToolRequest(raw);
+  if(b.action==="personal.status"){
+   const workspace=await loadWorkspace(pool,locationId,userId);assertPersonalAccess(workspace,true,userId);return {enabled:live};
+  }
   if(["adaptive.profile","adaptive.start","adaptive.answer"].includes(b.action))return transaction(pool,async c=>{
    await lockLocation(c,locationId);const {workspace,performance}=await accessDetails(c,locationId,userId);
    const now=nowIso();
@@ -100,15 +105,16 @@ export function createTrainingToolService({pool,key,budgetMicro=100000000,enable
   });
   if(!live)fail("Live AI is not enabled in this environment.",503);
   const hash=requestHash({locationId,...b});
-  const generating=b.action==="adaptive.generate",ledgerAction=generating?"objection":b.action;
+  const personal=b.action==="personal.chat",generating=b.action==="adaptive.generate",ledgerAction=personal?"personal":generating?"objection":b.action;
   const claim=await transaction(pool,async c=>{
    await budgetLock(c);await lockLocation(c,locationId);const {workspace,performance}=await accessDetails(c,locationId,userId);
+   if(personal)assertPersonalAccess(workspace,performance,userId);
    const prior=await one(c,"SELECT * FROM performance.ai_requests WHERE user_id=$1 AND id=$2",[userId,b.requestId]);
    if(prior){if(prior.request_hash!==hash||prior.location_id!==locationId||prior.action!==ledgerAction)fail("Request ID already used.",409);if(prior.status==="done"&&prior.response)return {cached:prior.response};fail("Request pending, failed or expired. Try a new request if needed.",409);}
    const u=await one(c,`SELECT count(*) FILTER(WHERE user_id=$1 AND created_at>=now()-interval '1 minute')::int AS minute,
     count(*) FILTER(WHERE user_id=$1 AND created_at>=${day})::int AS daily,
-    count(*) FILTER(WHERE user_id=$1 AND action IN ('script','objection') AND created_at>=${day})::int AS tools_daily,
-    count(*) FILTER(WHERE user_id=$1 AND action IN ('script','objection') AND created_at>=${month})::int AS tools_monthly,
+    count(*) FILTER(WHERE user_id=$1 AND action IN ('script','objection','personal') AND created_at>=${day})::int AS tools_daily,
+    count(*) FILTER(WHERE user_id=$1 AND action IN ('script','objection','personal') AND created_at>=${month})::int AS tools_monthly,
     count(*) FILTER(WHERE user_id=$1 AND status='pending' AND created_at>=now()-interval '2 minutes')::int AS inflight,
     coalesce(sum(cost_micro) FILTER(WHERE created_at>=${month}),0)::bigint AS cost
     FROM performance.ai_requests WHERE created_at>=LEAST(${month},now()-interval '2 minutes')`,[userId]);
@@ -116,7 +122,7 @@ export function createTrainingToolService({pool,key,budgetMicro=100000000,enable
    if(Number(u.cost)+RESERVE_MICRO>budgetMicro)fail("Monthly AI budget reached. Offline practice is still available.",429);
    const spec=generating?adaptiveStartSpec(workspace,userId,b,{academyOnly:!performance,now:nowIso()}):null;
    const base=generating?nextAdaptiveCase(spec.progress,spec):null;
-   const payload=generating?adaptivePayload(base):makeToolPayload(b);
+   const payload=personal?makePersonalPayload(b,workspace,userId,nowIso()):generating?adaptivePayload(base):makeToolPayload(b);
    await c.query("INSERT INTO performance.ai_requests(user_id,id,location_id,session_id,action,request_hash,status,cost_micro) VALUES($1,$2,$3,$2,$4,$5,'pending',$6)",[userId,b.requestId,locationId,ledgerAction,hash,RESERVE_MICRO]);
    return {payload,base};
   });
@@ -124,9 +130,10 @@ export function createTrainingToolService({pool,key,budgetMicro=100000000,enable
   let result;
   try{
    result=await modelCall(claim.payload,{key});const generatedCase=generating?validateAdaptiveCase(result.value,claim.base):null;
-   let response=generating?null:validateToolResult(b,result.value);
+   let response=personal?validatePersonalResult(b,result.value):generating?null:validateToolResult(b,result.value);
    return await transaction(pool,async c=>{
     await budgetLock(c);await lockLocation(c,locationId);const {workspace,performance}=await accessDetails(c,locationId,userId);
+    if(personal)assertPersonalAccess(workspace,performance,userId);
     if(generating){
      const spec=adaptiveStartSpec(workspace,userId,b,{academyOnly:!performance,now:nowIso()});
      if(spec.track!==generatedCase.track||spec.make!==generatedCase.make)fail("Training context changed. Start again.",409);

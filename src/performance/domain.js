@@ -1,3 +1,4 @@
+import {dailyCoachView,applyDailyCoach} from "./dailyCoach.js";
 import {applyProspecting,prospectingView} from "./prospecting.js";
 import {OBJECTION_SKILLS,OBJECTION_TRACKS,adaptiveProfile,advanceAdaptive,nextAdaptiveCase,visibleAdaptiveChallenge,answerAdaptiveChallenge,availableFocus} from "../data/adaptiveObjections.js";
 import {SKILLS,SCRIPT_CATEGORIES,CHANNELS,QUESTION_BANK,MODULE_SKILL} from "./learning.js";
@@ -104,7 +105,7 @@ export function workspaceView(state,actorId,now,questionBank=QUESTION_BANK){
   const scripts=state.scripts.filter(p=>visibleScript(actor,p)&&(p.status==="approved"||isManager(actor))).map(p=>({...p,versions:isManager(actor)?p.versions:[],body:p.body}));
   return {version:state.version,locationId:state.locationId,profile:state.profile,actor:safeProfile(actor),
     teams:state.teams.filter(t=>canTeam(actor,t.id)),members:people,tasks,completions:state.completions.filter(c=>allowed.has(c.userId)),
-    posts,scripts,assessments,prospecting:prospectingView(state,allowed,now,actor.id),objectionProfiles:[...allowed].map(userId=>({userId,...adaptiveProfile(state.objectionProgress?.find(p=>p.userId===userId))})),profiles:people.filter(m=>allowed.has(m.id)&&m.role==="rep").map(m=>({userId:m.id,...skillProfile(assessments,m.id,now)})),
+    posts,scripts,assessments,prospecting:prospectingView(state,allowed,now,actor.id),dailyCoach:dailyCoachView(state,actor,allowed,now),objectionProfiles:[...allowed].map(userId=>({userId,...adaptiveProfile(state.objectionProgress?.find(p=>p.userId===userId))})),profiles:people.filter(m=>allowed.has(m.id)&&m.role==="rep").map(m=>({userId:m.id,...skillProfile(assessments,m.id,now)})),
     invites:isAdmin(actor)?state.invites.map(i=>({id:i.id,name:i.name,email:i.email,role:i.role,title:titleFor(i),teamIds:i.teamIds,expiresAt:i.expiresAt,status:i.status})):
       isManager(actor)?state.invites.filter(i=>i.role==="rep"&&i.teamIds.every(id=>canTeam(actor,id))).map(i=>({id:i.id,name:i.name,email:i.email,role:i.role,title:titleFor(i),teamIds:i.teamIds,expiresAt:i.expiresAt,status:i.status})):[],
     challenges:state.challenges.filter(c=>c.userId===actor.id&&!c.usedAt&&c.expiresAt>now).map(c=>publicChallenge(c,questionBank)),
@@ -150,6 +151,12 @@ export function applyCommand(state,actorId,cmd,ctx){
   const s=clone(state),a=actorFor(s,actorId),now=ctx.now,today=dateNow(now),id=()=>validId(ctx.id()),bank=ctx.questionBank||QUESTION_BANK;
   let result=null;
   switch(cmd.type){
+    case "daily.start":
+    case "daily.reflect":
+    case "daily.remember":
+    case "daily.clearMemory":
+    case "daily.confirmActivity":
+      applyDailyCoach(s,a,cmd,now,{fail,canManage,isManager,profile:skillProfile(s.assessments,a.id,now)});break;
     case "prospecting.report":
     case "prospecting.targets":
     case "prospecting.goals":

@@ -79,3 +79,10 @@
 .prospect-fields input {font-variant-numeric:tabular-nums;}
 .prospect-target-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;}
 .prospect-target-list .perf-row strong {color:var(--accent);}
+
+.daily-hero {border-color:var(--accent);background:linear-gradient(135deg,var(--bg-panel),#20283d);}
+.daily-coach .perf-metric strong {font-size:clamp(1.15rem,4vw,1.7rem);}
+.daily-coach .perf-chip {white-space:normal;}
+.daily-coach .perf-transcript {max-height:420px;overflow-y:auto;}
+.daily-coach .perf-form textarea {min-height:85px;}
+.daily-coach .perf-table-wrap {max-width:100%;}

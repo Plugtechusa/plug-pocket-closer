@@ -1,0 +1,36 @@
+import {createRequire} from "node:module";
+import assert from "node:assert/strict";
+const {chromium}=createRequire(import.meta.url)("playwright");
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||"/usr/bin/chromium",args:["--no-sandbox"]});
+const page=await browser.newPage({viewport:{width:390,height:844}});
+const errors=[];page.on("pageerror",e=>errors.push(e.message));
+try{
+ await page.goto(process.env.BASE_URL||"http://localhost:8765");
+ await page.getByRole("button",{name:"Dealership Performance"}).click();
+ await page.getByRole("button",{name:"Explore Demo Workspace"}).click();
+ await page.getByLabel("Explore as").selectOption("demo-marcus");
+ await page.getByRole("button",{name:"Today",exact:true}).click();
+ await page.getByRole("heading",{name:"Today's game plan"}).waitFor();
+ await page.getByRole("button",{name:"Start my day",exact:true}).click();
+ await page.getByText("Day started",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Report activity by conversation"}).click();
+ await page.getByLabel("Message to my coach").fill("20 outbound calls, 5 follow-ups, set 2 appointments and sold 1 car");
+ await page.getByRole("button",{name:"Send to coach",exact:true}).click();
+ await page.getByRole("heading",{name:"Review suggested activity totals"}).waitFor();
+ await page.getByRole("button",{name:"Confirm and save totals"}).click();
+ await page.getByLabel("What most affected your opportunities?").selectOption("appointment");
+ await page.getByLabel("What will you commit to next?").selectOption("outreach");
+ await page.getByLabel("Share this commitment and training completion with my authorized manager").check();
+ await page.getByRole("button",{name:"Save evening review"}).click();
+ await page.getByText("Review saved",{exact:true}).waitFor();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"Mobile width overflow");
+ await page.getByLabel("Explore as").selectOption("demo-new-manager");
+ await page.getByRole("button",{name:"Prospecting",exact:true}).click();
+ const shared=page.locator("section").filter({has:page.getByRole("heading",{name:"Shared coaching commitments"})});
+ await shared.getByText("Protect a prospecting block",{exact:true}).waitFor();
+ await page.getByLabel("Explore as").selectOption("demo-used-manager");
+ await page.getByRole("button",{name:"Prospecting",exact:true}).click();
+ await page.getByText("No commitments shared for this date.").waitFor();
+ assert.deepEqual(errors,[]);
+ console.log("Passed mobile daily plan, conversational check-in, private debrief and team-scoped sharing.");
+}finally{await browser.close();}
