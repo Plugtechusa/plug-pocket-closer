@@ -11,6 +11,7 @@ import RanksScreen from "./components/RanksScreen";
 import Leaderboard from "./components/Leaderboard";
 import ObjectionCrusher from "./components/ObjectionCrusher";
 import ScriptBuilder from "./components/ScriptBuilder";
+import {ProspectingLessons} from "./performance/ProspectingCenter";
 import LiveSimulator from "./components/LiveSimulator";
 import Payment from "./components/Payment";
 import PlatformOwner from "./components/PlatformOwner";
@@ -335,6 +336,7 @@ const NAV_ITEMS = [
   { id: "performance", label: "Performance" },
   { id: "objections", label: "Objection Crusher" },
   { id: "scriptbuilder", label: "Script Builder" },
+  { id: "prospecting", label: "Prospecting" },
   { id: "simulator", label: "Live Simulator" },
   { id: "ranks", label: "Ranks" },
   { id: "leaderboard", label: "Leaderboard" },
@@ -390,6 +392,7 @@ function AuthenticatedApp() {
         {screen === "performance" && <PerformanceWorkspace />}
         {screen === "objections" && <ObjectionCrusher />}
         {screen === "scriptbuilder" && <ScriptBuilder />}
+        {screen === "prospecting" && <div className="perf-stack"><ProspectingLessons/><ScriptBuilder marketing/></div>}
         {screen === "simulator" && <LiveSimulator />}
         {screen === "ranks" && <RanksScreen />}
         {screen === "leaderboard" && <Leaderboard />}
